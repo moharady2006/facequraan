@@ -380,7 +380,10 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   String? _lastReadPostId;
   int _dailyReadCount = 0;
   String _dailyReadDate = PrefsService.todayKey();
-  final TextEditingController _searchController = TextEditingController();
+
+  final TextEditingController _surahSearchController = TextEditingController();
+  final TextEditingController _wordSearchController = TextEditingController();
+  final TextEditingController _ayahNumberController = TextEditingController();
 
   QuranReciter _selectedReciter = quranReciters.first;
   String? _activePostAudioId;
@@ -451,7 +454,9 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
 
   @override
   void dispose() {
-    _searchController.dispose();
+    _surahSearchController.dispose();
+    _wordSearchController.dispose();
+    _ayahNumberController.dispose();
     _feedScrollController.dispose();
     _audio.dispose();
     super.dispose();
@@ -660,7 +665,9 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       _selectedTab = 0;
       _selectedFilter = 0;
       _selectedJuz = null;
-      _searchController.clear();
+      _surahSearchController.clear();
+      _wordSearchController.clear();
+      _ayahNumberController.clear();
     });
     _applyFilters();
   }
@@ -1264,30 +1271,105 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
           if (_showSearchBar)
             Padding(
               padding: const EdgeInsets.only(bottom: 8, top: 4),
-              child: TextField(
-                controller: _searchController,
-                onChanged: (_) => _applyFilters(),
-                decoration: InputDecoration(
-                  hintText: 'ابحث باسم السورة أو رقمها أو آية أو جزء',
-                  prefixIcon: const Icon(Icons.search, size: 20),
-                  suffixIcon: _withHoverTooltip(
-                    message: 'مسح البحث',
-                    child: IconButton(
-                      icon: const Icon(Icons.close, size: 18),
-                      onPressed: () {
-                        _searchController.clear();
-                        _applyFilters();
-                      },
+              child: Column(
+                children: [
+                  TextField(
+                    controller: _surahSearchController,
+                    onChanged: (_) => _applyFilters(),
+                    decoration: InputDecoration(
+                      hintText: 'اسم السورة أو رقمها (مثال: البقرة أو 2)',
+                      prefixIcon: const Icon(Icons.menu_book_outlined, size: 20),
+                      suffixIcon: _surahSearchController.text.isEmpty
+                          ? null
+                          : _withHoverTooltip(
+                              message: 'مسح السورة',
+                              child: IconButton(
+                                icon: const Icon(Icons.close, size: 18),
+                                onPressed: () {
+                                  _surahSearchController.clear();
+                                  _applyFilters();
+                                },
+                              ),
+                            ),
+                      filled: true,
+                      fillColor: fbBg,
+                      isDense: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                   ),
-                  filled: true,
-                  fillColor: fbBg,
-                  isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: TextField(
+                          controller: _wordSearchController,
+                          onChanged: (_) => _applyFilters(),
+                          decoration: InputDecoration(
+                            hintText: 'كلمة داخل القرآن',
+                            prefixIcon: const Icon(Icons.search, size: 20),
+                            suffixIcon: _wordSearchController.text.isEmpty
+                                ? null
+                                : _withHoverTooltip(
+                                    message: 'مسح الكلمة',
+                                    child: IconButton(
+                                      icon: const Icon(Icons.close, size: 18),
+                                      onPressed: () {
+                                        _wordSearchController.clear();
+                                        _applyFilters();
+                                      },
+                                    ),
+                                  ),
+                            filled: true,
+                            fillColor: fbBg,
+                            isDense: true,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(24),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: TextField(
+                          controller: _ayahNumberController,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) => _applyFilters(),
+                          decoration: InputDecoration(
+                            hintText: 'رقم الآية',
+                            prefixIcon: const Icon(
+                              Icons.format_list_numbered,
+                              size: 19,
+                            ),
+                            suffixIcon: _ayahNumberController.text.isEmpty
+                                ? null
+                                : _withHoverTooltip(
+                                    message: 'مسح رقم الآية',
+                                    child: IconButton(
+                                      icon: const Icon(Icons.close, size: 18),
+                                      onPressed: () {
+                                        _ayahNumberController.clear();
+                                        _applyFilters();
+                                      },
+                                    ),
+                                  ),
+                            filled: true,
+                            fillColor: fbBg,
+                            isDense: true,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(24),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                ],
               ),
             ),
           SizedBox(
@@ -1919,8 +2001,14 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   }
 
   void _applyFilters() {
-    final rawQuery = _searchController.text.trim();
-    final query = _normalizeArabic(rawQuery);
+    final rawSurah = _surahSearchController.text.trim();
+    final rawWord = _wordSearchController.text.trim();
+    final rawAyah = toEnglishNumbers(_ayahNumberController.text.trim());
+
+    final surahQuery = _normalizeArabic(rawSurah);
+    final wordQuery = _normalizeArabic(rawWord);
+    final int? ayahQuery = int.tryParse(rawAyah);
+
     List<QuranPost> list = _allPosts;
 
     if (_selectedFilter == 1) {
@@ -1937,17 +2025,29 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       list = list.where((p) => p.juzNumbers.contains(_selectedJuz)).toList();
     }
 
-    if (query.isNotEmpty) {
+    if (surahQuery.isNotEmpty) {
+      final surahNumQuery = toEnglishNumbers(surahQuery);
       list = list.where((p) {
         final normSurah = _normalizeArabic(p.surahName);
-        final matchesNumber =
-            p.surahNumber.toString() == query ||
-            p.juzNumbers.any((j) => j.toString() == query) ||
-            p.pageNumber.toString() == query;
-        return normSurah.contains(query) ||
-            p.normalizedSearchText.contains(query) ||
-            matchesNumber;
+        return normSurah.contains(surahQuery) ||
+            p.surahNumber.toString() == surahNumQuery;
       }).toList();
+    }
+
+    if (wordQuery.isNotEmpty) {
+      list = list
+          .where((p) => p.normalizedSearchText.contains(wordQuery))
+          .toList();
+    }
+
+    if (rawAyah.isNotEmpty) {
+      if (ayahQuery != null && ayahQuery > 0) {
+        list = list
+            .where((p) => ayahQuery >= p.fromAyah && ayahQuery <= p.toAyah)
+            .toList();
+      } else {
+        list = const [];
+      }
     }
 
     setState(() => _filteredPosts = list);
