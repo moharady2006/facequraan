@@ -27,7 +27,3 @@ flutter:
   uses-material-design: true
   assets:
     - lib/assets/quran_uthmani.json
-  fonts:
-    - family: UthmanicHafs
-      fonts:
-        - asset: lib/assets/fonts/UthmanicHafs.ttf # تأكد من المسار الفعلي للملف داخل lib
