@@ -324,6 +324,13 @@ class PrefsService {
   }
 }
 
+class QuranAyahItem {
+  final int numberInSurah;
+  final String text;
+
+  const QuranAyahItem({required this.numberInSurah, required this.text});
+}
+
 class QuranPost {
   final String id;
   final int surahNumber;
@@ -334,6 +341,7 @@ class QuranPost {
   final int pageNumber;
   final int fromAyah;
   final int toAyah;
+  final List<QuranAyahItem> ayahs;
   final String ayahsText;
   final String normalizedSearchText;
   final bool isFullSurah;
@@ -348,6 +356,7 @@ class QuranPost {
     required this.pageNumber,
     required this.fromAyah,
     required this.toAyah,
+    required this.ayahs,
     required this.ayahsText,
     required this.normalizedSearchText,
     required this.isFullSurah,
@@ -2089,9 +2098,17 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
             for (final a in ayahs)
               if (a['juz'] != null) int.tryParse(a['juz'].toString()) ?? 1,
           };
-          final combinedText = ayahs
+          final ayahItems = ayahs
               .map(
-                (a) => '${a['text']} ﴿${toArabicNumbers(a['numberInSurah'])}﴾',
+                (a) => QuranAyahItem(
+                  numberInSurah: int.tryParse(a['numberInSurah'].toString()) ?? 1,
+                  text: a['text']?.toString() ?? '',
+                ),
+              )
+              .toList();
+          final combinedText = ayahItems
+              .map(
+                (a) => '${a.text} ﴿${toArabicNumbers(a.numberInSurah)}﴾',
               )
               .join(' ');
           posts.add(
@@ -2105,6 +2122,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
               pageNumber: ayahs.first['page'] ?? 1,
               fromAyah: 1,
               toAyah: totalAyahs,
+              ayahs: ayahItems,
               ayahsText: combinedText,
               normalizedSearchText: _normalizeArabic(combinedText),
               isFullSurah: true,
@@ -2118,10 +2136,18 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
               for (final a in chunk)
                 if (a['juz'] != null) int.tryParse(a['juz'].toString()) ?? 1,
             };
-            final combinedText = chunk
+            final ayahItems = chunk
                 .map(
-                  (a) =>
-                      '${a['text']} ﴿${toArabicNumbers(a['numberInSurah'])}﴾',
+                  (a) => QuranAyahItem(
+                    numberInSurah:
+                        int.tryParse(a['numberInSurah'].toString()) ?? 1,
+                    text: a['text']?.toString() ?? '',
+                  ),
+                )
+                .toList();
+            final combinedText = ayahItems
+                .map(
+                  (a) => '${a.text} ﴿${toArabicNumbers(a.numberInSurah)}﴾',
                 )
                 .join(' ');
             posts.add(
@@ -2135,6 +2161,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                 pageNumber: chunk.first['page'] ?? 1,
                 fromAyah: chunk.first['numberInSurah'],
                 toAyah: chunk.last['numberInSurah'],
+                ayahs: ayahItems,
                 ayahsText: combinedText,
                 normalizedSearchText: _normalizeArabic(combinedText),
                 isFullSurah: false,
@@ -2473,14 +2500,46 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                                         : const Color(0xFFF0F6FF),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: Text(
-                                    post.ayahsText,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: _quranFontSize,
-                                      height: 2.15,
-                                      color: fbTextDark,
+                                  child: Text.rich(
+                                    TextSpan(
+                                      style: TextStyle(
+                                        fontFamily: 'Cairo',
+                                        fontSize: _quranFontSize,
+                                        height: 2.15,
+                                        color: fbTextDark,
+                                      ),
+                                      children: [
+                                        for (final ayah in post.ayahs) ...[
+                                          TextSpan(
+                                            text: '${ayah.text} ',
+                                            style: (isPlayingPost &&
+                                                    _activeAyahNumber ==
+                                                        ayah.numberInSurah)
+                                                ? const TextStyle(
+                                                    color: fbBlue,
+                                                    fontWeight: FontWeight.bold,
+                                                    backgroundColor:
+                                                        Color(0xFFDCEBFF),
+                                                  )
+                                                : null,
+                                          ),
+                                          TextSpan(
+                                            text:
+                                                '﴿${toArabicNumbers(ayah.numberInSurah)}﴾ ',
+                                            style: TextStyle(
+                                              color: (isPlayingPost &&
+                                                      _activeAyahNumber ==
+                                                          ayah.numberInSurah)
+                                                  ? fbBlue
+                                                  : fbTextGrey,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
+                                    textAlign: TextAlign.center,
+                                    textDirection: TextDirection.rtl,
                                   ),
                                 ),
                                 const Divider(height: 1, color: fbDivider),
