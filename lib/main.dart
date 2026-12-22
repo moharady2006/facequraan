@@ -2568,41 +2568,20 @@ class _UserProfilePageState extends State<UserProfilePage> {
                     ),
                     const SizedBox(height: 12),
                     SizedBox(
-                      width: double.infinity,
-                      height: 46,
-                      child: OutlinedButton.icon(
-  onPressed: () {
-    // الإجراء المطلوب
-  },
-  icon: const Icon(Icons.info_outline),
-  label: const Text('معلومات عن التطبيق'),
-)
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.red,
-                          side: const BorderSide(color: Colors.red),
-                        ),
-                        onPressed: () async {
-                          Navigator.pop(context);
-                          await widget.onResetAllData();
-                        },
-                        icon: const Icon(Icons.delete_forever_outlined),
-                        label: const Text('إعادة ضبط جميع البيانات المحفوظة'),
-                        ListTile(
-  leading: const Icon(Icons.info_outline),
-  title: const Text('معلومات عن التطبيق'),
-  subtitle: const Text('الإصدار 1.0.0+1'),
-  onTap: () {
-    Navigator.of(context).pop(); // احذف هذا السطر إذا كنت خارج Drawer
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const AboutAppPage()),
-    );
-  },
-)
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+  width: double.infinity,
+  child: OutlinedButton.icon(
+    onPressed: () {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const AboutAppPage()),
+      );
+    },
+    icon: const Icon(Icons.info_outline),
+    label: const Text('معلومات عن التطبيق'),
+    style: OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+    ),
+  ),
+),
             ],
           ),
         ),
