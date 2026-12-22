@@ -2571,6 +2571,12 @@ class _UserProfilePageState extends State<UserProfilePage> {
                       width: double.infinity,
                       height: 46,
                       child: OutlinedButton.icon(
+  onPressed: () {
+    // الإجراء المطلوب
+  },
+  icon: const Icon(Icons.info_outline),
+  label: const Text('معلومات عن التطبيق'),
+)
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.red,
                           side: const BorderSide(color: Colors.red),
