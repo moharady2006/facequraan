@@ -457,6 +457,26 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
     super.dispose();
   }
 
+  int _completedSurahsCount() {
+    if (_allPosts.isEmpty) return 0;
+
+    final Map<int, List<QuranPost>> postsBySurah = {};
+    for (final post in _allPosts) {
+      postsBySurah.putIfAbsent(post.surahNumber, () => []).add(post);
+    }
+
+    int completed = 0;
+    for (final entry in postsBySurah.entries) {
+      final surahPosts = entry.value;
+      if (surahPosts.isNotEmpty &&
+          surahPosts.every((p) => _readPosts.contains(p.id))) {
+        completed++;
+      }
+    }
+
+    return completed.clamp(0, 114);
+  }
+
   Widget _withHoverTooltip({required String message, required Widget child}) {
     return Tooltip(
       message: message,
@@ -1057,7 +1077,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<int?>(
-                  value: _selectedJuz,
+                  initialValue: _selectedJuz,
                   decoration: const InputDecoration(
                     labelText: 'الجزء',
                     border: OutlineInputBorder(),
@@ -1087,7 +1107,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<QuranReciter>(
-                  value: _selectedReciter,
+                  initialValue: _selectedReciter,
                   decoration: const InputDecoration(
                     labelText: 'القارئ',
                     border: OutlineInputBorder(),
@@ -1180,6 +1200,8 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   }
 
   Widget _buildFacebookTopHeader(double topInset) {
+    final int completedSurahs = _completedSurahsCount();
+
     return Container(
       color: Colors.white,
       padding: EdgeInsets.fromLTRB(12, topInset + 6, 12, 0),
@@ -1313,12 +1335,15 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                 ),
                 _navTabIcon(
                   index: 4,
-                  tooltip: 'دعاء ختم القرآن',
+                  tooltip:
+                      'معلومات عن التطبيق • السور المكتملة $completedSurahs/114',
                   icon: Icons.notifications_none_rounded,
-                  badgeCount: _dailyReadCount > 0 ? _dailyReadCount : null,
+                  badgeCount: completedSurahs,
                   onTap: () {
                     setState(() => _selectedTab = 4);
-                    _showKhatmQuranDuaDialog();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const AboutAppPage()),
+                    );
                   },
                 ),
                 Expanded(
@@ -1445,7 +1470,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                 clipBehavior: Clip.none,
                 children: [
                   Icon(icon, size: 26, color: isSelected ? fbBlue : fbTextGrey),
-                  if (badgeCount != null && badgeCount > 0)
+                  if (badgeCount != null)
                     Positioned(
                       top: -4,
                       left: -8,
@@ -2487,107 +2512,111 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('حسابي / تسجيل البيانات')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    TextFormField(
-                      controller: _firstCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'الاسم الأول',
-                        border: OutlineInputBorder(),
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('حسابي / تسجيل البيانات')),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      TextFormField(
+                        controller: _firstCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'الاسم الأول',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) =>
+                            v == null || v.trim().isEmpty ? 'مطلوب' : null,
                       ),
-                      validator: (v) =>
-                          v == null || v.trim().isEmpty ? 'مطلوب' : null,
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _middleCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'الاسم الأوسط',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _lastCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'الاسم الأخير',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) =>
-                          v == null || v.trim().isEmpty ? 'مطلوب' : null,
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _dobCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'تاريخ الميلاد',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _emailCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'البريد الإلكتروني',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) =>
-                          (v == null || !v.contains('@')) ? 'غير صالح' : null,
-                    ),
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 46,
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          if (_formKey.currentState!.validate()) {
-                            widget.onSave(
-                              firstName: _firstCtrl.text.trim(),
-                              middleName: _middleCtrl.text.trim(),
-                              lastName: _lastCtrl.text.trim(),
-                              email: _emailCtrl.text.trim(),
-                              birthDate: _dobCtrl.text.trim(),
-                              imageBytes: widget.imageBytes,
-                            );
-                            Navigator.pop(context);
-                          }
-                        },
-                        icon: const Icon(Icons.save),
-                        label: const Text('حفظ البيانات'),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const AboutAppPage(),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.info_outline),
-                        label: const Text('معلومات عن التطبيق'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _middleCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'الاسم الأوسط',
+                          border: OutlineInputBorder(),
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _lastCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'الاسم الأخير',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) =>
+                            v == null || v.trim().isEmpty ? 'مطلوب' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _dobCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'تاريخ الميلاد',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _emailCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'البريد الإلكتروني',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) => (v == null || !v.contains('@'))
+                            ? 'غير صالح'
+                            : null,
+                      ),
+                      const SizedBox(height: 20),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 46,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            if (_formKey.currentState!.validate()) {
+                              widget.onSave(
+                                firstName: _firstCtrl.text.trim(),
+                                middleName: _middleCtrl.text.trim(),
+                                lastName: _lastCtrl.text.trim(),
+                                email: _emailCtrl.text.trim(),
+                                birthDate: _dobCtrl.text.trim(),
+                                imageBytes: widget.imageBytes,
+                              );
+                              Navigator.pop(context);
+                            }
+                          },
+                          icon: const Icon(Icons.save),
+                          label: const Text('حفظ البيانات'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const AboutAppPage(),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.info_outline),
+                          label: const Text('معلومات عن التطبيق'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
