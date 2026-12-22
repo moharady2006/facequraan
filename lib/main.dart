@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'adhkar_data.dart';
+import 'about_app_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -2580,6 +2581,17 @@ class _UserProfilePageState extends State<UserProfilePage> {
                         },
                         icon: const Icon(Icons.delete_forever_outlined),
                         label: const Text('إعادة ضبط جميع البيانات المحفوظة'),
+                        ListTile(
+  leading: const Icon(Icons.info_outline),
+  title: const Text('معلومات عن التطبيق'),
+  subtitle: const Text('الإصدار 1.0.0+1'),
+  onTap: () {
+    Navigator.of(context).pop(); // احذف هذا السطر إذا كنت خارج Drawer
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const AboutAppPage()),
+    );
+  },
+)
                       ),
                     ),
                   ],
