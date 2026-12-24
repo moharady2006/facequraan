@@ -996,6 +996,140 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
     return completed.clamp(0, 114);
   }
 
+  List<MapEntry<QuranPost, int>> _readSurahsSummary() {
+    if (_allPosts.isEmpty) return const [];
+
+    final Map<int, List<QuranPost>> postsBySurah = {};
+    for (final post in _allPosts) {
+      postsBySurah.putIfAbsent(post.surahNumber, () => []).add(post);
+    }
+
+    final List<MapEntry<QuranPost, int>> result = [];
+    for (final entry in postsBySurah.entries) {
+      final surahPosts = entry.value;
+      final readChunks =
+          surahPosts.where((p) => _readPosts.contains(p.id)).length;
+      if (readChunks > 0) {
+        result.add(MapEntry(surahPosts.first, readChunks));
+      }
+    }
+    return result;
+  }
+
+  void _showReadSurahsSheet() {
+    final summary = _readSurahsSummary();
+    final completedCount = _completedSurahsCount();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Container(
+            height: MediaQuery.of(ctx).size.height * 0.68,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.notifications_active_outlined,
+                      color: fbBlue,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'السور التي قرئت ($completedCount/114 مكتملة)',
+                        style: const TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.bold,
+                          color: fbTextDark,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AboutAppPage(),
+                          ),
+                        );
+                      },
+                      child: const Text('عن التطبيق'),
+                    ),
+                  ],
+                ),
+                const Divider(color: fbDivider),
+                Expanded(
+                  child: summary.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'لم يتم تسجيل قراءة أي سورة بعد.',
+                            style: TextStyle(color: fbTextGrey, fontSize: 14.5),
+                          ),
+                        )
+                      : ListView.separated(
+                          itemCount: summary.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          itemBuilder: (_, i) {
+                            final surahFirstPost = summary[i].key;
+                            final readChunks = summary[i].value;
+                            final totalChunks = _allPosts
+                                .where(
+                                  (p) =>
+                                      p.surahNumber ==
+                                      surahFirstPost.surahNumber,
+                                )
+                                .length;
+                            final isFullRead = readChunks == totalChunks;
+
+                            return ListTile(
+                              leading: Icon(
+                                isFullRead
+                                    ? Icons.check_circle
+                                    : Icons.menu_book_rounded,
+                                color: isFullRead ? readCardBorder : fbBlue,
+                              ),
+                              title: Text(
+                                surahFirstPost.surahName,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              subtitle: Text(
+                                isFullRead
+                                    ? 'مكتملة ($readChunks/$totalChunks مقاطع)'
+                                    : 'تمت قراءة $readChunks من $totalChunks مقاطع',
+                              ),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                _surahSearchController.text =
+                                    surahFirstPost.surahNumber.toString();
+                                setState(() {
+                                  _selectedTab = 0;
+                                  _showSearchBar = true;
+                                });
+                                _applyFilters();
+                              },
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _withHoverTooltip({required String message, required Widget child}) {
     return Tooltip(
       message: message,
@@ -1998,15 +2132,13 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                 ),
                 _navTabIcon(
                   index: 4,
-                  tooltip:
-                      'معلومات عن التطبيق • السور المكتملة $completedSurahs/114',
+                  tooltip: 'السور التي قرئت • $completedSurahs/114',
                   icon: Icons.notifications_none_rounded,
                   badgeCount: completedSurahs,
+                  englishBadge: true,
                   onTap: () {
                     setState(() => _selectedTab = 4);
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const AboutAppPage()),
-                    );
+                    _showReadSurahsSheet();
                   },
                 ),
                 Expanded(
@@ -2112,6 +2244,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
     required IconData icon,
     required VoidCallback onTap,
     int? badgeCount,
+    bool englishBadge = false,
   }) {
     final isSelected = _selectedTab == index;
     return Expanded(
@@ -2135,23 +2268,26 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                   Icon(icon, size: 26, color: isSelected ? fbBlue : fbTextGrey),
                   if (badgeCount != null)
                     Positioned(
-                      top: -4,
-                      left: -8,
+                      top: -5,
+                      left: -10,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 1,
+                          horizontal: 5.5,
+                          vertical: 1.5,
                         ),
                         decoration: BoxDecoration(
                           color: Colors.red,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(11),
                         ),
                         child: Text(
-                          toArabicNumbers(badgeCount),
+                          englishBadge
+                              ? (badgeCount > 99 ? '99+' : '$badgeCount')
+                              : toArabicNumbers(badgeCount),
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 9.5,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.bold,
+                            height: 1.1,
                           ),
                         ),
                       ),
