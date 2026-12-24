@@ -1047,6 +1047,26 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
     await _playCurrentQueuedAyah(post.surahNumber);
   }
 
+  List<QuranReciter> _buildFallbackReciters() {
+    final ordered = <QuranReciter>[_selectedReciter];
+    const preferredFallbackIds = [
+      'alafasy',
+      'minshawi_murattal',
+      'husary',
+    ];
+
+    for (final id in preferredFallbackIds) {
+      final reciter = quranReciters.firstWhere(
+        (r) => r.id == id,
+        orElse: () => quranReciters.first,
+      );
+      if (!ordered.any((r) => r.id == reciter.id)) {
+        ordered.add(reciter);
+      }
+    }
+    return ordered;
+  }
+
   Future<void> _playCurrentQueuedAyah(int surahNumber) async {
     final currentAyah = _activeAyahNumber;
     if (currentAyah == null || currentAyah > _queueEndAyah) {
@@ -1054,23 +1074,47 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       return;
     }
 
-    try {
-      final url = _audio.ayahUrl(
-        reciter: _selectedReciter,
-        surahNumber: surahNumber,
-        ayahNumber: currentAyah,
-      );
-      await _audio.playUrl(url);
-      if (mounted) setState(() => _isAudioLoading = false);
-    } catch (_) {
-      await _stopAudio();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+    final candidates = _buildFallbackReciters();
+
+    for (int i = 0; i < candidates.length; i++) {
+      final reciter = candidates[i];
+      try {
+        final url = _audio.ayahUrl(
+          reciter: reciter,
+          surahNumber: surahNumber,
+          ayahNumber: currentAyah,
+        );
+        await _audio.playUrl(url);
+        if (!mounted) return;
+        setState(() => _isAudioLoading = false);
+
+        if (i > 0) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  'تعذر ملف القارئ المختار؛ تم التشغيل بصوت ${reciter.nameAr}.',
+                ),
+                duration: const Duration(seconds: 3),
+              ),
+            );
+        }
+        return;
+      } catch (_) {
+        // جرّب القارئ الاحتياطي التالي
+      }
+    }
+
+    await _stopAudio();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
         const SnackBar(
           content: Text('تعذر تشغيل التلاوة، تحقق من الاتصال أو غيّر القارئ.'),
         ),
       );
-    }
   }
 
   Future<void> _playNextInPostQueue() async {
