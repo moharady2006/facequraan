@@ -4,7 +4,11 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'adhkar_data.dart';
 import 'about_app_page.dart';
 
@@ -48,7 +52,310 @@ class FaceQuranApp extends StatelessWidget {
       ),
       home: const Directionality(
         textDirection: TextDirection.rtl,
-        child: QuranFeedPage(),
+        child: AuthEntryGate(),
+      ),
+    );
+  }
+}
+
+class AuthEntryGate extends StatefulWidget {
+  const AuthEntryGate({super.key});
+
+  @override
+  State<AuthEntryGate> createState() => _AuthEntryGateState();
+}
+
+class _AuthEntryGateState extends State<AuthEntryGate> {
+  static const _kRememberLogin = 'auth_remember_login_v1';
+  static const _kSessionActive = 'auth_session_active_v1';
+
+  bool _loading = true;
+  bool _authenticated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkSession();
+  }
+
+  Future<void> _checkSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    final remember = prefs.getBool(_kRememberLogin) ?? false;
+    final active = prefs.getBool(_kSessionActive) ?? false;
+    if (!mounted) return;
+    setState(() {
+      _authenticated = remember && active;
+      _loading = false;
+    });
+  }
+
+  Future<void> _onAuthenticated(bool remember) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kRememberLogin, remember);
+    await prefs.setBool(_kSessionActive, true);
+    if (!mounted) return;
+    setState(() => _authenticated = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF1877F2),
+        body: Center(child: CircularProgressIndicator(color: Colors.white)),
+      );
+    }
+
+    if (!_authenticated) {
+      return FacebookLoginScreen(onAuthenticated: _onAuthenticated);
+    }
+
+    return const QuranFeedPage();
+  }
+}
+
+class FacebookLoginScreen extends StatefulWidget {
+  final Future<void> Function(bool remember) onAuthenticated;
+
+  const FacebookLoginScreen({super.key, required this.onAuthenticated});
+
+  @override
+  State<FacebookLoginScreen> createState() => _FacebookLoginScreenState();
+}
+
+class _FacebookLoginScreenState extends State<FacebookLoginScreen> {
+  static const fbBlue = Color(0xFF1877F2);
+  static const _kSavedEmail = 'auth_saved_email_v1';
+  static const _kRememberLogin = 'auth_remember_login_v1';
+
+  final _emailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
+  final _localAuth = LocalAuthentication();
+
+  bool _rememberMe = true;
+  bool _canUseBiometrics = false;
+  bool _busy = false;
+  bool _obscurePass = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _initAuth();
+  }
+
+  Future<void> _initAuth() async {
+    final prefs = await SharedPreferences.getInstance();
+    final remember = prefs.getBool(_kRememberLogin) ?? true;
+    final savedEmail = prefs.getString(_kSavedEmail) ?? '';
+
+    bool supported = false;
+    try {
+      final canCheck = await _localAuth.canCheckBiometrics;
+      final isSupported = await _localAuth.isDeviceSupported();
+      supported = canCheck || isSupported;
+    } catch (_) {
+      supported = false;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _rememberMe = remember;
+      if (remember && savedEmail.isNotEmpty) {
+        _emailCtrl.text = savedEmail;
+      }
+      _canUseBiometrics = supported;
+    });
+  }
+
+  Future<void> _loginWithForm() async {
+    final email = _emailCtrl.text.trim();
+    if (email.isEmpty || !email.contains('@') || _passCtrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('أدخل بريد Gmail صحيح وكلمة المرور.')),
+      );
+      return;
+    }
+
+    setState(() => _busy = true);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kRememberLogin, _rememberMe);
+    if (_rememberMe) {
+      await prefs.setString(_kSavedEmail, email);
+      await prefs.setString('user_email', email);
+    } else {
+      await prefs.remove(_kSavedEmail);
+    }
+    await widget.onAuthenticated(_rememberMe);
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _loginWithBiometrics() async {
+    if (!_canUseBiometrics) return;
+    setState(() => _busy = true);
+    try {
+      final ok = await _localAuth.authenticate(
+        localizedReason: 'استخدم بصمة الإصبع للدخول إلى facequran',
+        options: const AuthenticationOptions(
+          biometricOnly: true,
+          stickyAuth: true,
+        ),
+      );
+      if (ok && mounted) {
+        await widget.onAuthenticated(_rememberMe);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر التحقق بالبصمة على هذا الجهاز.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: fbBlue,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'facequran',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 40,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.6,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'سجّل الدخول لمتابعة وردك وبياناتك',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white70, fontSize: 14.5),
+                  ),
+                  const SizedBox(height: 24),
+                  Card(
+                    color: Colors.white,
+                    elevation: 6,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        children: [
+                          TextField(
+                            controller: _emailCtrl,
+                            keyboardType: TextInputType.emailAddress,
+                            decoration: const InputDecoration(
+                              labelText: 'البريد الإلكتروني (Gmail)',
+                              prefixIcon: Icon(Icons.email_outlined),
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _passCtrl,
+                            obscureText: _obscurePass,
+                            decoration: InputDecoration(
+                              labelText: 'كلمة المرور',
+                              prefixIcon: const Icon(Icons.lock_outline),
+                              suffixIcon: IconButton(
+                                onPressed: () => setState(
+                                  () => _obscurePass = !_obscurePass,
+                                ),
+                                icon: Icon(
+                                  _obscurePass
+                                      ? Icons.visibility_off
+                                      : Icons.visibility,
+                                ),
+                              ),
+                              border: const OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: _rememberMe,
+                            activeColor: fbBlue,
+                            controlAffinity: ListTileControlAffinity.leading,
+                            title: const Text(
+                              'حفظ بيانات الدخول عند الفتح القادم',
+                              style: TextStyle(fontSize: 13.5),
+                            ),
+                            onChanged: (v) =>
+                                setState(() => _rememberMe = v ?? false),
+                          ),
+                          const SizedBox(height: 6),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 48,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: fbBlue,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              onPressed: _busy ? null : _loginWithForm,
+                              child: const Text(
+                                'تسجيل الدخول',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (_canUseBiometrics) ...[
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 46,
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: fbBlue,
+                                  side: const BorderSide(color: fbBlue),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                onPressed: _busy ? null : _loginWithBiometrics,
+                                icon: const Icon(Icons.fingerprint, size: 24),
+                                label: const Text(
+                                  'الدخول ببصمة الإصبع',
+                                  style: TextStyle(fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -279,6 +586,78 @@ class PrefsService {
       await prefs.setString('user_profile_image_b64', base64Encode(imageBytes));
     } else {
       await prefs.remove('user_profile_image_b64');
+    }
+  }
+
+  static String buildBackupJson({
+    required String firstName,
+    required String middleName,
+    required String lastName,
+    required String email,
+    required String birthDate,
+    required Set<String> readPosts,
+    required Set<String> savedPosts,
+    required Map<String, int> adhkarRemaining,
+    required double quranFontSize,
+    required int dailyReadCount,
+    required String dailyReadDate,
+  }) {
+    return jsonEncode({
+      'app': 'facequran',
+      'version': 1,
+      'profile': {
+        'firstName': firstName,
+        'middleName': middleName,
+        'lastName': lastName,
+        'email': email,
+        'birthDate': birthDate,
+      },
+      'readPosts': readPosts.toList(),
+      'savedPosts': savedPosts.toList(),
+      'adhkarRemaining': adhkarRemaining,
+      'quranFontSize': quranFontSize,
+      'dailyReadCount': dailyReadCount,
+      'dailyReadDate': dailyReadDate,
+    });
+  }
+
+  static Future<bool> restoreBackupJson(String rawJson) async {
+    try {
+      final decoded = jsonDecode(rawJson);
+      if (decoded is! Map<String, dynamic>) return false;
+      final profile = (decoded['profile'] as Map?)?.cast<String, dynamic>() ?? {};
+      final readList = ((decoded['readPosts'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toList();
+      final savedList = ((decoded['savedPosts'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toList();
+      final adhkarMap = ((decoded['adhkarRemaining'] as Map?) ?? const {});
+      final fontSize =
+          ((decoded['quranFontSize'] as num?)?.toDouble() ?? 24).clamp(20, 34);
+      final dailyCount = (decoded['dailyReadCount'] as num?)?.toInt() ?? 0;
+      final dailyDate = decoded['dailyReadDate']?.toString() ?? todayKey();
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('user_first_name', profile['firstName']?.toString() ?? '');
+      await prefs.setString('user_middle_name', profile['middleName']?.toString() ?? '');
+      await prefs.setString('user_last_name', profile['lastName']?.toString() ?? '');
+      await prefs.setString('user_email', profile['email']?.toString() ?? '');
+      await prefs.setString('user_birth_date', profile['birthDate']?.toString() ?? '');
+      await prefs.setStringList('read_posts', readList);
+      await prefs.setStringList('saved_posts', savedList);
+      for (final entry in adhkarMap.entries) {
+        final v = int.tryParse(entry.value.toString());
+        if (v != null) {
+          await prefs.setInt('adhkar_${entry.key}', v);
+        }
+      }
+      await prefs.setDouble('quran_font_size', fontSize);
+      await prefs.setInt('daily_read_count', dailyCount);
+      await prefs.setString('daily_read_date', dailyDate);
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -1192,6 +1571,27 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                       label: const Text('دعاء ختم القرآن'),
                     ),
                     TextButton.icon(
+                      onPressed: () async {
+                        Navigator.pop(context);
+                        final prefs = await SharedPreferences.getInstance();
+                        await prefs.setBool('auth_session_active_v1', false);
+                        if (!mounted) return;
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                            builder: (_) => const Directionality(
+                              textDirection: TextDirection.rtl,
+                              child: AuthEntryGate(),
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.logout, color: fbBlue),
+                      label: const Text(
+                        'تسجيل الخروج',
+                        style: TextStyle(color: fbBlue),
+                      ),
+                    ),
+                    TextButton.icon(
                       onPressed: () {
                         Navigator.pop(context);
                         _resetAllLocalData();
@@ -1922,6 +2322,22 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
     );
   }
 
+  String _currentBackupJson() {
+    return PrefsService.buildBackupJson(
+      firstName: _firstName,
+      middleName: _middleName,
+      lastName: _lastName,
+      email: _email,
+      birthDate: _birthDate,
+      readPosts: _readPosts,
+      savedPosts: _savedPosts,
+      adhkarRemaining: _adhkarRemaining,
+      quranFontSize: _quranFontSize,
+      dailyReadCount: _dailyReadCount,
+      dailyReadDate: _dailyReadDate,
+    );
+  }
+
   void _toggleStatus(QuranPost post, bool isReadBtn) {
     final today = PrefsService.todayKey();
     setState(() {
@@ -2298,6 +2714,14 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
             imageBytes: _profileImageBytes,
             readCount: _readPosts.length,
             savedCount: _savedPosts.length,
+            backupJsonProvider: _currentBackupJson,
+            onRestoreBackup: (rawJson) async {
+              final ok = await PrefsService.restoreBackupJson(rawJson);
+              if (ok && mounted) {
+                await _initializeApp();
+              }
+              return ok;
+            },
             onSave: _saveUserProfile,
             onResetAllData: _resetAllLocalData,
           ),
@@ -2612,6 +3036,8 @@ class UserProfilePage extends StatefulWidget {
   final Uint8List? imageBytes;
   final int readCount;
   final int savedCount;
+  final String Function() backupJsonProvider;
+  final Future<bool> Function(String rawJson) onRestoreBackup;
   final void Function({
     required String firstName,
     required String middleName,
@@ -2633,6 +3059,8 @@ class UserProfilePage extends StatefulWidget {
     required this.imageBytes,
     required this.readCount,
     required this.savedCount,
+    required this.backupJsonProvider,
+    required this.onRestoreBackup,
     required this.onSave,
     required this.onResetAllData,
   });
@@ -2648,6 +3076,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
   late final TextEditingController _lastCtrl;
   late final TextEditingController _emailCtrl;
   late final TextEditingController _dobCtrl;
+  Uint8List? _draftImageBytes;
 
   @override
   void initState() {
@@ -2657,6 +3086,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
     _lastCtrl = TextEditingController(text: widget.lastName);
     _emailCtrl = TextEditingController(text: widget.email);
     _dobCtrl = TextEditingController(text: widget.birthDate);
+    _draftImageBytes = widget.imageBytes;
   }
 
   @override
@@ -2667,6 +3097,89 @@ class _UserProfilePageState extends State<UserProfilePage> {
     _emailCtrl.dispose();
     _dobCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 75,
+    );
+    if (picked == null) return;
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    setState(() => _draftImageBytes = bytes);
+  }
+
+  Future<void> _sendBackupToGmail() async {
+    final email = _emailCtrl.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('أدخل بريد Gmail أولاً لحفظ وإرسال النسخة.')),
+      );
+      return;
+    }
+
+    final backup = widget.backupJsonProvider();
+    final uri = Uri(
+      scheme: 'mailto',
+      path: email,
+      queryParameters: {
+        'subject': 'نسخة احتياطية facequran',
+        'body': backup,
+      },
+    );
+
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    } else {
+      await Share.share(backup, subject: 'نسخة احتياطية facequran ($email)');
+    }
+  }
+
+  Future<void> _openRestoreDialog() async {
+    final ctrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('استرجاع البيانات من نسخة Gmail'),
+          content: TextField(
+            controller: ctrl,
+            maxLines: 5,
+            decoration: const InputDecoration(
+              hintText: 'الصق نص النسخة الاحتياطية JSON هنا...',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final ok = await widget.onRestoreBackup(ctrl.text.trim());
+                if (!mounted) return;
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      ok
+                          ? 'تم استرجاع البيانات بنجاح.'
+                          : 'صيغة النسخة الاحتياطية غير صحيحة.',
+                    ),
+                  ),
+                );
+              },
+              child: const Text('استعادة'),
+            ),
+          ],
+        ),
+      ),
+    );
+    ctrl.dispose();
   }
 
   @override
@@ -2681,6 +3194,42 @@ class _UserProfilePageState extends State<UserProfilePage> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                Center(
+                  child: GestureDetector(
+                    onTap: _pickImage,
+                    child: Stack(
+                      children: [
+                        CircleAvatar(
+                          radius: 48,
+                          backgroundColor: const Color(0xFFE4E6EB),
+                          backgroundImage: _draftImageBytes != null
+                              ? MemoryImage(_draftImageBytes!)
+                              : null,
+                          child: _draftImageBytes == null
+                              ? const Icon(Icons.person, size: 48)
+                              : null,
+                        ),
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF1877F2),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.camera_alt,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Form(
                   key: _formKey,
                   child: Column(
@@ -2723,8 +3272,9 @@ class _UserProfilePageState extends State<UserProfilePage> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _emailCtrl,
+                        keyboardType: TextInputType.emailAddress,
                         decoration: const InputDecoration(
-                          labelText: 'البريد الإلكتروني',
+                          labelText: 'البريد الإلكتروني (Gmail للاسترجاع)',
                           border: OutlineInputBorder(),
                         ),
                         validator: (v) => (v == null || !v.contains('@'))
@@ -2744,7 +3294,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                 lastName: _lastCtrl.text.trim(),
                                 email: _emailCtrl.text.trim(),
                                 birthDate: _dobCtrl.text.trim(),
-                                imageBytes: widget.imageBytes,
+                                imageBytes: _draftImageBytes,
                               );
                               Navigator.pop(context);
                             }
@@ -2752,6 +3302,26 @@ class _UserProfilePageState extends State<UserProfilePage> {
                           icon: const Icon(Icons.save),
                           label: const Text('حفظ البيانات'),
                         ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _sendBackupToGmail,
+                              icon: const Icon(Icons.mark_email_unread_outlined),
+                              label: const Text('إرسال نسخة لـ Gmail'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _openRestoreDialog,
+                              icon: const Icon(Icons.restore),
+                              label: const Text('استرجاع البيانات'),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       SizedBox(
