@@ -26,7 +26,6 @@ class DailyQuranNotificationService {
     if (_initialized) return;
 
     tz.initializeTimeZones();
-    // ضبط التوقيت الافتراضي للقاهرة/مصر مع fallback آمن عند الحاجة
     try {
       tz.setLocalLocation(tz.getLocation('Africa/Cairo'));
     } catch (_) {
@@ -52,6 +51,15 @@ class DailyQuranNotificationService {
     }
 
     _initialized = true;
+  }
+
+  Future<String?> getLaunchPayload() async {
+    await init();
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    if (details?.didNotificationLaunchApp == true) {
+      return details?.notificationResponse?.payload;
+    }
+    return null;
   }
 
   tz.TZDateTime _nextInstanceOfTime(int hour, int minute) {
