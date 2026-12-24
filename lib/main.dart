@@ -523,6 +523,8 @@ class SavedAppState {
 }
 
 class PrefsService {
+  static const String _kSelectedReciterId = 'selected_reciter_id';
+
   static String todayKey() {
     final now = DateTime.now();
     return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
@@ -576,7 +578,7 @@ class PrefsService {
       quranFontSize: (prefs.getDouble('quran_font_size') ?? 24).clamp(20, 34),
       dailyReadCount: dailyReadCount,
       dailyReadDate: today,
-      reciterId: prefs.getString('selected_reciter_id') ?? quranReciters.first.id,
+      reciterId: prefs.getString(_kSelectedReciterId) ?? quranReciters.first.id,
     );
   }
 
@@ -687,7 +689,7 @@ class PrefsService {
       await prefs.setDouble('quran_font_size', fontSize);
       await prefs.setInt('daily_read_count', dailyCount);
       await prefs.setString('daily_read_date', dailyDate);
-      await prefs.setString('selected_reciter_id', reciterId);
+      await prefs.setString(_kSelectedReciterId, reciterId);
       return true;
     } catch (_) {
       return false;
@@ -716,7 +718,7 @@ class PrefsService {
 
   static Future<void> saveReciterId(String reciterId) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('selected_reciter_id', reciterId);
+    await prefs.setString(_kSelectedReciterId, reciterId);
   }
 
   static Future<void> resetAll() async {
@@ -732,8 +734,7 @@ class PrefsService {
               k == 'last_read_post_id' ||
               k == 'quran_font_size' ||
               k == 'daily_read_count' ||
-              k == 'daily_read_date' ||
-              k == 'selected_reciter_id',
+              k == 'daily_read_date',
         )
         .toList();
     for (final k in keys) {
@@ -1112,7 +1113,6 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       _quranFontSize = 24;
       _dailyReadCount = 0;
       _dailyReadDate = PrefsService.todayKey();
-      _selectedReciter = quranReciters.first;
       _selectedTab = 0;
       _selectedFilter = 0;
       _selectedJuz = null;
@@ -1593,7 +1593,8 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                   onChanged: (reciter) async {
                     if (reciter == null) return;
                     await _stopAudio();
-                    await PrefsService.saveReciterId(reciter.id);
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setString('selected_reciter_id', reciter.id);
                     if (!mounted) return;
                     setState(() => _selectedReciter = reciter);
                     setSheetState(() {});
