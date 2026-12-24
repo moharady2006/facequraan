@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:local_auth/local_auth.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'adhkar_data.dart';
@@ -3479,7 +3478,13 @@ class _UserProfilePageState extends State<UserProfilePage> {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
     } else {
-      await Share.share(backup, subject: 'نسخة احتياطية facequran ($email)');
+      await Clipboard.setData(ClipboardData(text: backup));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('تم نسخ النسخة الاحتياطية؛ الصقها في Gmail أو أي تطبيق.'),
+        ),
+      );
     }
   }
 
