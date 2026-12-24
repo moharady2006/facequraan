@@ -469,7 +469,7 @@ const List<QuranReciter> quranReciters = [
   QuranReciter(
     id: 'abdul_basit_murattal',
     nameAr: 'عبد الباسط عبد الصمد (مرتل)',
-    everyAyahFolder: 'Abdul_Basit_Murattal_192kbps',
+    everyAyahFolder: 'Abdul_Basit_Murattal_128kbps',
   ),
   QuranReciter(
     id: 'abdul_basit_mujawwad',
@@ -599,7 +599,9 @@ class PrefsService {
       birthDate: prefs.getString('user_birth_date') ?? '',
       profileImageBytes: imageBytes,
       lastReadPostId: prefs.getString('last_read_post_id'),
-      quranFontSize: (prefs.getDouble('quran_font_size') ?? 24).clamp(20, 34),
+      quranFontSize: (prefs.getDouble('quran_font_size') ?? 24)
+          .clamp(20.0, 34.0)
+          .toDouble(),
       dailyReadCount: dailyReadCount,
       dailyReadDate: today,
       reciterId: prefs.getString(_kSelectedReciterId) ?? quranReciters.first.id,
@@ -681,7 +683,8 @@ class PrefsService {
     try {
       final decoded = jsonDecode(rawJson);
       if (decoded is! Map<String, dynamic>) return false;
-      final profile = (decoded['profile'] as Map?)?.cast<String, dynamic>() ?? {};
+      final profile =
+          (decoded['profile'] as Map?)?.cast<String, dynamic>() ?? {};
       final readList = ((decoded['readPosts'] as List?) ?? const [])
           .map((e) => e.toString())
           .toList();
@@ -689,19 +692,36 @@ class PrefsService {
           .map((e) => e.toString())
           .toList();
       final adhkarMap = ((decoded['adhkarRemaining'] as Map?) ?? const {});
-      final fontSize =
-          ((decoded['quranFontSize'] as num?)?.toDouble() ?? 24).clamp(20, 34);
+      final double fontSize =
+          ((decoded['quranFontSize'] as num?)?.toDouble() ?? 24)
+              .clamp(20.0, 34.0)
+              .toDouble();
       final dailyCount = (decoded['dailyReadCount'] as num?)?.toInt() ?? 0;
       final dailyDate = decoded['dailyReadDate']?.toString() ?? todayKey();
       final reciterId =
           decoded['reciterId']?.toString() ?? quranReciters.first.id;
 
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('user_first_name', profile['firstName']?.toString() ?? '');
-      await prefs.setString('user_middle_name', profile['middleName']?.toString() ?? '');
-      await prefs.setString('user_last_name', profile['lastName']?.toString() ?? '');
-      await prefs.setString('user_email', profile['email']?.toString() ?? '');
-      await prefs.setString('user_birth_date', profile['birthDate']?.toString() ?? '');
+      await prefs.setString(
+        'user_first_name',
+        profile['firstName']?.toString() ?? '',
+      );
+      await prefs.setString(
+        'user_middle_name',
+        profile['middleName']?.toString() ?? '',
+      );
+      await prefs.setString(
+        'user_last_name',
+        profile['lastName']?.toString() ?? '',
+      );
+      await prefs.setString(
+        'user_email',
+        profile['email']?.toString() ?? '',
+      );
+      await prefs.setString(
+        'user_birth_date',
+        profile['birthDate']?.toString() ?? '',
+      );
       await prefs.setStringList('read_posts', readList);
       await prefs.setStringList('saved_posts', savedList);
       for (final entry in adhkarMap.entries) {
@@ -731,7 +751,7 @@ class PrefsService {
 
   static Future<void> saveFontSize(double size) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble('quran_font_size', size.clamp(20, 34));
+    await prefs.setDouble('quran_font_size', size.clamp(20.0, 34.0).toDouble());
   }
 
   static Future<void> saveDailyRead(int count, String date) async {
