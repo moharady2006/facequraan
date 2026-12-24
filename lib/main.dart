@@ -11,8 +11,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'adhkar_data.dart';
 import 'about_app_page.dart';
+import 'services/daily_quran_notification_service.dart';
 
-void main() {
+final GlobalKey<NavigatorState> faceQuranNavigatorKey =
+    GlobalKey<NavigatorState>();
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
@@ -23,6 +27,26 @@ void main() {
       systemNavigationBarIconBrightness: Brightness.dark,
     ),
   );
+
+  await DailyQuranNotificationService.instance.init(
+    onNotificationTap: (response) {
+      if (response.payload == 'daily_5_ayahs') {
+        QuranFeedPage.requestOpenNextUnreadPost();
+      }
+    },
+  );
+
+  final launchPayload =
+      await DailyQuranNotificationService.instance.getLaunchPayload();
+  if (launchPayload == 'daily_5_ayahs') {
+    QuranFeedPage.requestOpenNextUnreadPost();
+  }
+
+  await DailyQuranNotificationService.instance.scheduleDailyFiveAyahReminder(
+    hour: 9,
+    minute: 0,
+  );
+
   runApp(const FaceQuranApp());
 }
 
@@ -32,6 +56,7 @@ class FaceQuranApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: faceQuranNavigatorKey,
       title: 'facequran',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -785,6 +810,12 @@ class QuranPost {
 class QuranFeedPage extends StatefulWidget {
   const QuranFeedPage({super.key});
 
+  static final ValueNotifier<int> openNextUnreadTick = ValueNotifier<int>(0);
+
+  static void requestOpenNextUnreadPost() {
+    openNextUnreadTick.value++;
+  }
+
   @override
   State<QuranFeedPage> createState() => _QuranFeedPageState();
 }
@@ -801,6 +832,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   bool _isLoading = true;
   bool _showSearchBar = false;
   bool _dailyReminderDismissed = false;
+  bool _pendingOpenNextUnread = false;
   String? _loadError;
   int _selectedTab = 0;
   int _selectedFilter = 0;
@@ -847,11 +879,28 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   @override
   void initState() {
     super.initState();
+    QuranFeedPage.openNextUnreadTick.addListener(_handleExternalUnreadOpen);
     _audio.player.onPlayerComplete.listen((_) async {
       await _playNextInPostQueue();
     });
     _initAdhkarCounters();
     _initializeApp();
+  }
+
+  void _handleExternalUnreadOpen() {
+    _pendingOpenNextUnread = true;
+    if (!_isLoading && _allPosts.isNotEmpty) {
+      _consumePendingUnreadOpen();
+    }
+  }
+
+  void _consumePendingUnreadOpen() {
+    if (!_pendingOpenNextUnread || _allPosts.isEmpty) return;
+    _pendingOpenNextUnread = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _openDailyFiveAyahPost();
+    });
   }
 
   Future<void> _initializeApp() async {
@@ -888,6 +937,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
 
   @override
   void dispose() {
+    QuranFeedPage.openNextUnreadTick.removeListener(_handleExternalUnreadOpen);
     _surahSearchController.dispose();
     _wordSearchController.dispose();
     _ayahNumberController.dispose();
@@ -2709,6 +2759,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
         _isLoading = false;
       });
       _applyFilters();
+      _consumePendingUnreadOpen();
     } catch (e) {
       if (!mounted) return;
       setState(() {
