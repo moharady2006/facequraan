@@ -1585,27 +1585,19 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
     );
   }
 
-  Widget _buildBrandLogo({double size = 40, double radius = 10}) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: Image.network(
-        appLogoUrl,
-        width: size,
-        height: size,
-        fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: fbBlue,
-            borderRadius: BorderRadius.circular(radius),
-          ),
-          child: Icon(
-            Icons.menu_book_rounded,
-            color: Colors.white,
-            size: size * 0.55,
-          ),
-        ),
+  Widget _buildPostMushafAvatar({double size = 40}) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8F5E9),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: readCardBorder.withValues(alpha: 0.45)),
+      ),
+      child: Icon(
+        Icons.menu_book_rounded,
+        color: readCardBorder,
+        size: size * 0.56,
       ),
     );
   }
@@ -2581,6 +2573,8 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                   ),
                   child: Row(
                     children: [
+                      _buildPostMushafAvatar(size: 32),
+                      const SizedBox(width: 8),
                       if (_isAudioLoading)
                         const SizedBox(
                           width: 16,
@@ -3187,13 +3181,23 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'التفسير الميسر • ${post.surahName}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: fbBlue,
-                ),
+              Row(
+                children: [
+                  _buildPostMushafAvatar(size: 36),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'التفسير الميسر • ${post.surahName}',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: fbBlue,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
               const Divider(color: fbDivider),
               Expanded(
@@ -3418,10 +3422,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   ListTile(
-                                    leading: _buildBrandLogo(
-                                      size: 40,
-                                      radius: 20,
-                                    ),
+                                    leading: _buildPostMushafAvatar(size: 40),
                                     title: Text(
                                       post.isFullSurah
                                           ? '${post.surahName} • كاملة'
