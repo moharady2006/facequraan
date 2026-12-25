@@ -1065,11 +1065,74 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
         return post;
       }
     }
-    return _allPosts.isNotEmpty ? _allPosts.first : null;
+    return null;
+  }
+
+  void _goHomeToFirstUnreadPost() {
+    final target = _nextUnreadFiveAyahPost();
+
+    setState(() {
+      _selectedTab = 0;
+      _selectedFilter = 0;
+      _selectedJuz = null;
+      _selectedSurahNumber = null;
+      _showSearchBar = false;
+      _dailyReminderDismissed = false;
+      _surahSearchController.clear();
+      _wordSearchController.clear();
+      _ayahNumberController.clear();
+    });
+    _applyFilters();
+
+    if (target == null) {
+      if (_feedScrollController.hasClients) {
+        _feedScrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOut,
+        );
+      }
+      if (_allPosts.isNotEmpty) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('ما شاء الله، تم قراءة جميع المقاطع!'),
+            ),
+          );
+      }
+      return;
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final keyCtx = _postItemKeys[target.id]?.currentContext;
+      if (keyCtx != null) {
+        Scrollable.ensureVisible(
+          keyCtx,
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeInOut,
+          alignment: 0.05,
+        );
+        return;
+      }
+
+      final idx = _filteredPosts.indexWhere((p) => p.id == target.id);
+      if (idx != -1 && _feedScrollController.hasClients) {
+        final approxOffset = ((idx + 1) * 340).toDouble();
+        final maxScroll = _feedScrollController.position.maxScrollExtent;
+        _feedScrollController.animateTo(
+          approxOffset.clamp(0.0, maxScroll),
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeInOut,
+        );
+      }
+    });
   }
 
   void _openDailyFiveAyahPost() {
-    final target = _nextUnreadFiveAyahPost();
+    final target = _nextUnreadFiveAyahPost() ??
+        (_allPosts.isNotEmpty ? _allPosts.first : null);
     if (target == null) return;
     _resetFilters();
     final idx = _filteredPosts.indexWhere((p) => p.id == target.id);
@@ -2645,7 +2708,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                   index: 0,
                   tooltip: 'الرئيسية',
                   icon: Icons.home_rounded,
-                  onTap: _resetFilters,
+                  onTap: _goHomeToFirstUnreadPost,
                 ),
                 _navTabIcon(
                   index: 1,
