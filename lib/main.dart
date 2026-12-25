@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'adhkar_data.dart';
 import 'about_app_page.dart';
+import 'prophets_stories.dart';
 import 'services/daily_quran_notification_service.dart';
 
 final GlobalKey<NavigatorState> faceQuranNavigatorKey =
@@ -1516,13 +1517,37 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   child: Text(
-                    'اختر مجموعة الأذكار',
+                    'اختر مجموعة الأذكار والقصص',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
                       color: fbTextDark,
                     ),
                   ),
+                ),
+                const Divider(color: fbDivider),
+                ListTile(
+                  leading: const Icon(
+                    Icons.record_voice_over_rounded,
+                    color: fbBlue,
+                  ),
+                  title: const Text(
+                    'قصص الأنبياء الصوتية',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: const Text(
+                    'استماع مع التفريغ النصي وحفظ ما تم الاستماع إليه',
+                  ),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ProphetsStoriesPage(
+                          onBeforePlayStory: _stopAudio,
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 const Divider(color: fbDivider),
                 ListTile(
@@ -2539,7 +2564,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                 ),
                 const SizedBox(width: 8),
                 _circleHeaderIcon(
-                  tooltip: 'الأذكار (الصباح، المساء، الصلاة، السفر، المنزل)',
+                  tooltip: 'الأذكار وقصص الأنبياء الصوتية',
                   icon: Icons.add_rounded,
                   onTap: _openAdhkarPickerSheet,
                 ),
