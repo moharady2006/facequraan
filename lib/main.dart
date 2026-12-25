@@ -474,7 +474,7 @@ const List<QuranReciter> quranReciters = [
   QuranReciter(
     id: 'abdul_basit_mujawwad',
     nameAr: 'عبد الباسط عبد الصمد (مجود)',
-    everyAyahFolder: 'Abdul_Basit_Mujawwad_128kbps',
+    everyAyahFolder: 'Abdul_Basit_Mujawwad_192kbps',
   ),
   QuranReciter(
     id: 'banna',
@@ -843,9 +843,11 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   final ScrollController _feedScrollController = ScrollController();
   final QuranAudioController _audio = QuranAudioController();
   final Map<String, GlobalKey> _postItemKeys = {};
+  final FocusNode _wordSearchFocusNode = FocusNode();
 
   List<QuranPost> _allPosts = [];
   List<QuranPost> _filteredPosts = [];
+  List<MapEntry<int, String>> _surahIndex = const [];
   final Set<String> _readPosts = {};
   final Set<String> _savedPosts = {};
   final Map<int, List<dynamic>> _tafsirCache = {};
@@ -857,6 +859,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   int _selectedTab = 0;
   int _selectedFilter = 0;
   int? _selectedJuz;
+  int? _selectedSurahNumber;
   double _quranFontSize = 24;
   String? _lastReadPostId;
   int _dailyReadCount = 0;
@@ -914,6 +917,21 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
 
   GlobalKey _keyForPost(String postId) {
     return _postItemKeys.putIfAbsent(postId, () => GlobalKey());
+  }
+
+  void _openSurahIndexAndSearch() {
+    setState(() => _showSearchBar = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_feedScrollController.hasClients) {
+        _feedScrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOut,
+        );
+      }
+      _wordSearchFocusNode.requestFocus();
+    });
   }
 
   void _scheduleAutoScrollToPost(String postId, {bool force = false}) {
@@ -994,6 +1012,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   @override
   void dispose() {
     QuranFeedPage.openNextUnreadTick.removeListener(_handleExternalUnreadOpen);
+    _wordSearchFocusNode.dispose();
     _surahSearchController.dispose();
     _wordSearchController.dispose();
     _ayahNumberController.dispose();
@@ -1166,13 +1185,13 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                               ),
                               onTap: () {
                                 Navigator.pop(ctx);
-                                _surahSearchController.text =
-                                    surahFirstPost.surahNumber.toString();
+                                _selectSurahFromIndex(
+                                  surahFirstPost.surahNumber,
+                                );
                                 setState(() {
                                   _selectedTab = 0;
                                   _showSearchBar = true;
                                 });
-                                _applyFilters();
                               },
                             );
                           },
@@ -1434,6 +1453,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       _selectedTab = 0;
       _selectedFilter = 0;
       _selectedJuz = null;
+      _selectedSurahNumber = null;
     });
     _initAdhkarCounters();
     _applyFilters();
@@ -1447,11 +1467,29 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       _selectedTab = 0;
       _selectedFilter = 0;
       _selectedJuz = null;
+      _selectedSurahNumber = null;
       _surahSearchController.clear();
       _wordSearchController.clear();
       _ayahNumberController.clear();
     });
     _applyFilters();
+  }
+
+  void _selectSurahFromIndex(int? surahNumber) {
+    setState(() {
+      _selectedSurahNumber = surahNumber;
+      _surahSearchController.clear();
+      _selectedFilter = 0;
+    });
+    _applyFilters();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_feedScrollController.hasClients) return;
+      _feedScrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   void _resetAdhkarGroup(String prefix, List<DhikrItem> items) {
@@ -2045,9 +2083,15 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                 ),
                 const SizedBox(width: 8),
                 _circleHeaderIcon(
-                  tooltip: 'بحث في القرآن',
+                  tooltip: 'فهرس السور والبحث',
                   icon: Icons.search_rounded,
-                  onTap: () => setState(() => _showSearchBar = !_showSearchBar),
+                  onTap: () {
+                    if (_showSearchBar) {
+                      setState(() => _showSearchBar = false);
+                    } else {
+                      _openSurahIndexAndSearch();
+                    }
+                  },
                 ),
                 const SizedBox(width: 8),
                 _circleHeaderIcon(
@@ -2070,32 +2114,62 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
               padding: const EdgeInsets.only(bottom: 8, top: 4),
               child: Column(
                 children: [
-                  TextField(
-                    controller: _surahSearchController,
-                    onChanged: (_) => _applyFilters(),
-                    decoration: InputDecoration(
-                      hintText: 'اسم السورة أو رقمها (مثال: البقرة أو 2)',
-                      prefixIcon: const Icon(Icons.menu_book_outlined, size: 20),
-                      suffixIcon: _surahSearchController.text.isEmpty
-                          ? null
-                          : _withHoverTooltip(
-                              message: 'مسح السورة',
-                              child: IconButton(
-                                icon: const Icon(Icons.close, size: 18),
-                                onPressed: () {
-                                  _surahSearchController.clear();
-                                  _applyFilters();
-                                },
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<int?>(
+                          initialValue: _selectedSurahNumber,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            hintText: 'فهرس السور (اختر سورة)',
+                            prefixIcon: const Icon(
+                              Icons.list_alt_rounded,
+                              color: fbBlue,
+                              size: 20,
+                            ),
+                            filled: true,
+                            fillColor: fbBg,
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(24),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                          items: [
+                            const DropdownMenuItem<int?>(
+                              value: null,
+                              child: Text('كل السور (١١٤)'),
+                            ),
+                            ..._surahIndex.map(
+                              (entry) => DropdownMenuItem<int?>(
+                                value: entry.key,
+                                child: Text(
+                                  '${toArabicNumbers(entry.key)}. ${entry.value}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ),
-                      filled: true,
-                      fillColor: fbBg,
-                      isDense: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
+                          ],
+                          onChanged: _selectSurahFromIndex,
+                        ),
                       ),
-                    ),
+                      if (_selectedSurahNumber != null) ...[
+                        const SizedBox(width: 6),
+                        _withHoverTooltip(
+                          message: 'إظهار كل السور',
+                          child: IconButton(
+                            onPressed: () => _selectSurahFromIndex(null),
+                            icon: const Icon(Icons.close, size: 20),
+                            style: IconButton.styleFrom(backgroundColor: fbBg),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 6),
                   Row(
@@ -2104,6 +2178,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                         flex: 2,
                         child: TextField(
                           controller: _wordSearchController,
+                          focusNode: _wordSearchFocusNode,
                           onChanged: (_) => _applyFilters(),
                           decoration: InputDecoration(
                             hintText: 'كلمة داخل القرآن',
@@ -2465,7 +2540,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
               const SizedBox(width: 10),
               Expanded(
                 child: InkWell(
-                  onTap: () => setState(() => _showSearchBar = true),
+                  onTap: _openSurahIndexAndSearch,
                   borderRadius: BorderRadius.circular(24),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -2477,10 +2552,14 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                       border: Border.all(color: fbDivider),
                     ),
                     child: Text(
-                      _selectedJuz != null
-                          ? 'الجزء ${toArabicNumbers(_selectedJuz)} • اضغط للبحث'
-                          : 'بم تفكر؟ ابحث عن سورة أو آية...',
+                      _selectedSurahNumber != null
+                          ? 'فهرس: ${_surahIndex.firstWhere((e) => e.key == _selectedSurahNumber, orElse: () => const MapEntry(1, 'الفاتحة')).value}'
+                          : (_selectedJuz != null
+                              ? 'الجزء ${toArabicNumbers(_selectedJuz)} • اضغط للفهرس'
+                              : 'بم تفكر؟ افتح فهرس السور أو ابحث...'),
                       style: const TextStyle(color: fbTextDark, fontSize: 14.5),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),
@@ -2987,6 +3066,10 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       list = list.where((p) => p.revelationType == 'مدنية').toList();
     }
 
+    if (_selectedSurahNumber != null) {
+      list = list.where((p) => p.surahNumber == _selectedSurahNumber).toList();
+    }
+
     if (_selectedJuz != null) {
       list = list.where((p) => p.juzNumbers.contains(_selectedJuz)).toList();
     }
@@ -3040,9 +3123,11 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       }
 
       final List<QuranPost> posts = [];
+      final Map<int, String> surahIndexMap = {};
       for (final surah in rawSurahs) {
         final int sNum = surah['number'];
         final String sName = surah['name']?.toString() ?? '';
+        surahIndexMap[sNum] = sName;
         final String rawRev = surah['revelationType']?.toString() ?? '';
         final String revType = (rawRev == 'Meccan' || rawRev == 'مكية')
             ? 'مكية'
@@ -3128,10 +3213,14 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
         }
       }
 
+      final sortedIndex = surahIndexMap.entries.toList()
+        ..sort((a, b) => a.key.compareTo(b.key));
+
       if (!mounted) return;
       setState(() {
         _allPosts = posts;
         _filteredPosts = posts;
+        _surahIndex = sortedIndex;
         _isLoading = false;
       });
       _applyFilters();
