@@ -524,6 +524,7 @@ class SavedAppState {
   final Uint8List? profileImageBytes;
   final String? lastReadPostId;
   final double quranFontSize;
+  final bool mushafPageStyle;
   final int dailyReadCount;
   final String dailyReadDate;
   final String reciterId;
@@ -540,6 +541,7 @@ class SavedAppState {
     required this.profileImageBytes,
     required this.lastReadPostId,
     required this.quranFontSize,
+    required this.mushafPageStyle,
     required this.dailyReadCount,
     required this.dailyReadDate,
     required this.reciterId,
@@ -548,6 +550,7 @@ class SavedAppState {
 
 class PrefsService {
   static const String _kSelectedReciterId = 'selected_reciter_id';
+  static const String _kMushafPageStyle = 'mushaf_page_style';
 
   static String todayKey() {
     final now = DateTime.now();
@@ -611,6 +614,7 @@ class PrefsService {
       quranFontSize: (prefs.getDouble('quran_font_size') ?? 24)
           .clamp(20.0, 34.0)
           .toDouble(),
+      mushafPageStyle: prefs.getBool(_kMushafPageStyle) ?? true,
       dailyReadCount: dailyReadCount,
       dailyReadDate: today,
       reciterId: prefs.getString(_kSelectedReciterId) ?? quranReciters.first.id,
@@ -664,6 +668,7 @@ class PrefsService {
     required Set<String> savedPosts,
     required Map<String, int> adhkarRemaining,
     required double quranFontSize,
+    required bool mushafPageStyle,
     required int dailyReadCount,
     required String dailyReadDate,
     required String reciterId,
@@ -682,6 +687,7 @@ class PrefsService {
       'savedPosts': savedPosts.toList(),
       'adhkarRemaining': adhkarRemaining,
       'quranFontSize': quranFontSize,
+      'mushafPageStyle': mushafPageStyle,
       'dailyReadCount': dailyReadCount,
       'dailyReadDate': dailyReadDate,
       'reciterId': reciterId,
@@ -705,6 +711,8 @@ class PrefsService {
           ((decoded['quranFontSize'] as num?)?.toDouble() ?? 24)
               .clamp(20.0, 34.0)
               .toDouble();
+      final bool mushafPageStyle =
+          decoded['mushafPageStyle'] is bool ? decoded['mushafPageStyle'] : true;
       final dailyCount = (decoded['dailyReadCount'] as num?)?.toInt() ?? 0;
       final dailyDate = decoded['dailyReadDate']?.toString() ?? todayKey();
       final reciterId =
@@ -740,6 +748,7 @@ class PrefsService {
         }
       }
       await prefs.setDouble('quran_font_size', fontSize);
+      await prefs.setBool(_kMushafPageStyle, mushafPageStyle);
       await prefs.setInt('daily_read_count', dailyCount);
       await prefs.setString('daily_read_date', dailyDate);
       await prefs.setString(_kSelectedReciterId, reciterId);
@@ -761,6 +770,11 @@ class PrefsService {
   static Future<void> saveFontSize(double size) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble('quran_font_size', size.clamp(20.0, 34.0).toDouble());
+  }
+
+  static Future<void> saveMushafPageStyle(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kMushafPageStyle, enabled);
   }
 
   static Future<void> saveDailyRead(int count, String date) async {
@@ -786,6 +800,7 @@ class PrefsService {
               k.startsWith('adhkar_') ||
               k == 'last_read_post_id' ||
               k == 'quran_font_size' ||
+              k == _kMushafPageStyle ||
               k == 'daily_read_count' ||
               k == 'daily_read_date',
         )
@@ -870,6 +885,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   int? _selectedJuz;
   int? _selectedSurahNumber;
   double _quranFontSize = 24;
+  bool _mushafPageStyle = true;
   String? _lastReadPostId;
   int _dailyReadCount = 0;
   String _dailyReadDate = PrefsService.todayKey();
@@ -1011,11 +1027,18 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       _profileImageBytes = saved.profileImageBytes;
       _lastReadPostId = saved.lastReadPostId;
       _quranFontSize = saved.quranFontSize;
+      _mushafPageStyle = saved.mushafPageStyle;
       _dailyReadCount = saved.dailyReadCount;
       _dailyReadDate = saved.dailyReadDate;
       _selectedReciter = matchedReciter;
     });
     await _fetchQuran();
+  }
+
+  Future<void> _togglePostStyle() async {
+    final next = !_mushafPageStyle;
+    setState(() => _mushafPageStyle = next);
+    await PrefsService.saveMushafPageStyle(next);
   }
 
   @override
@@ -1181,6 +1204,10 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                 _infoRow(
                   'حجم خط المصحف',
                   toArabicNumbers(_quranFontSize.round()),
+                ),
+                _infoRow(
+                  'نمط العرض',
+                  _mushafPageStyle ? 'صفحة مصحف' : 'كلاسيكي',
                 ),
                 _infoRow(
                   'متبقي عدّادات الأذكار',
@@ -1806,6 +1833,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       _profileImageBytes = null;
       _lastReadPostId = null;
       _quranFontSize = 24;
+      _mushafPageStyle = true;
       _dailyReadCount = 0;
       _dailyReadDate = PrefsService.todayKey();
       _selectedTab = 0;
@@ -2306,7 +2334,26 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                     setSheetState(() {});
                   },
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeColor: const Color(0xFF8C7A4B),
+                  title: const Text(
+                    'نمط صفحة المصحف للبوست',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
+                  subtitle: Text(
+                    _mushafPageStyle
+                        ? 'إطار مصحف مزدوج وأرقام دائرية'
+                        : 'الشكل الكلاسيكي للبوست',
+                  ),
+                  value: _mushafPageStyle,
+                  onChanged: (val) async {
+                    setState(() => _mushafPageStyle = val);
+                    setSheetState(() {});
+                    await PrefsService.saveMushafPageStyle(val);
+                  },
+                ),
                 Row(
                   children: [
                     const Icon(Icons.format_size, size: 18, color: fbTextGrey),
@@ -3298,6 +3345,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       savedPosts: _savedPosts,
       adhkarRemaining: _adhkarRemaining,
       quranFontSize: _quranFontSize,
+      mushafPageStyle: _mushafPageStyle,
       dailyReadCount: _dailyReadCount,
       dailyReadDate: _dailyReadDate,
       reciterId: _selectedReciter.id,
@@ -3759,6 +3807,190 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
     );
   }
 
+  Widget _buildClassicPostBody(
+    QuranPost post, {
+    required bool isRead,
+    required bool isPlayingPost,
+  }) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isRead ? readVerseBg : const Color(0xFFF0F6FF),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text.rich(
+        TextSpan(
+          style: TextStyle(
+            fontFamily: 'Cairo',
+            fontSize: _quranFontSize,
+            height: 2.15,
+            color: fbTextDark,
+          ),
+          children: [
+            for (final ayah in post.ayahs) ...[
+              TextSpan(
+                text: '${ayah.text} ',
+                style: (isPlayingPost && _activeAyahNumber == ayah.numberInSurah)
+                    ? const TextStyle(
+                        color: fbBlue,
+                        fontWeight: FontWeight.bold,
+                        backgroundColor: Color(0xFFDCEBFF),
+                      )
+                    : null,
+              ),
+              TextSpan(
+                text: '﴿${toArabicNumbers(ayah.numberInSurah)}﴾ ',
+                style: TextStyle(
+                  color: (isPlayingPost && _activeAyahNumber == ayah.numberInSurah)
+                      ? fbBlue
+                      : fbTextGrey,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ],
+        ),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.rtl,
+      ),
+    );
+  }
+
+  Widget _buildMushafPageBody(
+    QuranPost post, {
+    required bool isRead,
+    required bool isPlayingPost,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
+        decoration: BoxDecoration(
+          color: isRead ? const Color(0xFFEAF5EC) : const Color(0xFFFAF7F0),
+          border: Border.all(
+            color: isRead ? readCardBorder : const Color(0xFF8C7A4B),
+            width: 1.4,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  Text(
+                    'الجزء ${toArabicNumbers(post.juzNumber)}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF5C4E2E),
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    post.surahName,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF5C4E2E),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              decoration: BoxDecoration(
+                color: isRead ? readVerseBg : const Color(0xFFFDFBF6),
+                border: Border.all(
+                  color: const Color(0xFFB7A57A).withValues(alpha: 0.7),
+                  width: 0.9,
+                ),
+              ),
+              child: Text.rich(
+                TextSpan(
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: _quranFontSize,
+                    height: 2.25,
+                    color: fbTextDark,
+                  ),
+                  children: [
+                    for (final ayah in post.ayahs) ...[
+                      TextSpan(
+                        text: '${ayah.text} ',
+                        style: (isPlayingPost &&
+                                _activeAyahNumber == ayah.numberInSurah)
+                            ? const TextStyle(
+                                color: fbBlue,
+                                fontWeight: FontWeight.bold,
+                                backgroundColor: Color(0xFFDCEBFF),
+                              )
+                            : null,
+                      ),
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: (isPlayingPost &&
+                                    _activeAyahNumber == ayah.numberInSurah)
+                                ? fbBlue.withValues(alpha: 0.14)
+                                : const Color(0xFFF0E8D5),
+                            border: Border.all(
+                              color: (isPlayingPost &&
+                                      _activeAyahNumber == ayah.numberInSurah)
+                                  ? fbBlue
+                                  : const Color(0xFF8C7A4B),
+                              width: 1,
+                            ),
+                          ),
+                          child: Text(
+                            toArabicNumbers(ayah.numberInSurah),
+                            style: TextStyle(
+                              fontSize: (_quranFontSize * 0.52).clamp(11.0, 15.0),
+                              fontWeight: FontWeight.bold,
+                              color: (isPlayingPost &&
+                                      _activeAyahNumber == ayah.numberInSurah)
+                                  ? fbBlue
+                                  : const Color(0xFF4A3E23),
+                              height: 1.2,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const TextSpan(text: ' '),
+                    ],
+                  ],
+                ),
+                textAlign: TextAlign.justify,
+                textDirection: TextDirection.rtl,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Center(
+              child: Text(
+                'صفحة ${toArabicNumbers(post.pageNumber)} • ${post.revelationType}',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: Color(0xFF6E6246),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final mediaQuery = MediaQuery.of(context);
@@ -3880,6 +4112,23 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         _withHoverTooltip(
+                                          message: _mushafPageStyle
+                                              ? 'التبديل إلى الشكل الكلاسيكي للبوست'
+                                              : 'التبديل إلى شكل صفحة المصحف',
+                                          child: IconButton(
+                                            onPressed: _togglePostStyle,
+                                            icon: Icon(
+                                              _mushafPageStyle
+                                                  ? Icons.view_agenda_outlined
+                                                  : Icons.menu_book_rounded,
+                                              size: 20,
+                                              color: _mushafPageStyle
+                                                  ? const Color(0xFF8C7A4B)
+                                                  : fbBlue,
+                                            ),
+                                          ),
+                                        ),
+                                        _withHoverTooltip(
                                           message: isPlayingPost
                                               ? 'إيقاف التلاوة'
                                               : 'تلاوة مستمرة بدءاً من آية ${post.fromAyah}',
@@ -3911,60 +4160,17 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                                       ],
                                     ),
                                   ),
-                                  Container(
-                                    margin: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                    ),
-                                    padding: const EdgeInsets.all(18),
-                                    decoration: BoxDecoration(
-                                      color: isRead
-                                          ? readVerseBg
-                                          : const Color(0xFFF0F6FF),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text.rich(
-                                      TextSpan(
-                                        style: TextStyle(
-                                          fontFamily: 'Cairo',
-                                          fontSize: _quranFontSize,
-                                          height: 2.15,
-                                          color: fbTextDark,
+                                  _mushafPageStyle
+                                      ? _buildMushafPageBody(
+                                          post,
+                                          isRead: isRead,
+                                          isPlayingPost: isPlayingPost,
+                                        )
+                                      : _buildClassicPostBody(
+                                          post,
+                                          isRead: isRead,
+                                          isPlayingPost: isPlayingPost,
                                         ),
-                                        children: [
-                                          for (final ayah in post.ayahs) ...[
-                                            TextSpan(
-                                              text: '${ayah.text} ',
-                                              style: (isPlayingPost &&
-                                                      _activeAyahNumber ==
-                                                          ayah.numberInSurah)
-                                                  ? const TextStyle(
-                                                      color: fbBlue,
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      backgroundColor:
-                                                          Color(0xFFDCEBFF),
-                                                    )
-                                                  : null,
-                                            ),
-                                            TextSpan(
-                                              text:
-                                                  '﴿${toArabicNumbers(ayah.numberInSurah)}﴾ ',
-                                              style: TextStyle(
-                                                color: (isPlayingPost &&
-                                                        _activeAyahNumber ==
-                                                            ayah.numberInSurah)
-                                                    ? fbBlue
-                                                    : fbTextGrey,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                      textAlign: TextAlign.center,
-                                      textDirection: TextDirection.rtl,
-                                    ),
-                                  ),
                                   const Divider(height: 1, color: fbDivider),
                                   Row(
                                     children: [
