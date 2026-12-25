@@ -1100,6 +1100,171 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
     return result;
   }
 
+  void _showSavedAppInfoSheet() {
+    final today = PrefsService.todayKey();
+    final effectiveDailyCount = _dailyReadDate == today ? _dailyReadCount : 0;
+    final completedSurahs = _completedSurahsCount();
+    final totalAdhkarRemaining = _adhkarRemaining.values.fold<int>(
+      0,
+      (sum, v) => sum + v,
+    );
+    final fullName = [_firstName, _middleName, _lastName]
+        .where((s) => s.trim().isNotEmpty)
+        .join(' ');
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    _buildPostMushafAvatar(size: 38),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'معلومات التطبيق المحفوظة',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: fbTextDark,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const Divider(color: fbDivider),
+                _infoRow('التطبيق', 'facequran'),
+                _infoRow(
+                  'المستخدم',
+                  fullName.isEmpty ? 'غير مسجل بعد' : fullName,
+                ),
+                _infoRow(
+                  'البريد المحفوظ',
+                  _email.trim().isEmpty ? 'غير مسجل' : _email.trim(),
+                ),
+                _infoRow(
+                  'السور المكتملة',
+                  '${toArabicNumbers(completedSurahs)} / ١١٤',
+                ),
+                _infoRow(
+                  'المقاطع المقروءة',
+                  toArabicNumbers(_readPosts.length),
+                ),
+                _infoRow(
+                  'المقاطع المحفوظة',
+                  toArabicNumbers(_savedPosts.length),
+                ),
+                _infoRow(
+                  'ورد اليوم',
+                  toArabicNumbers(effectiveDailyCount),
+                ),
+                _infoRow(
+                  'القارئ المختار',
+                  _selectedReciter.nameAr,
+                ),
+                _infoRow(
+                  'حجم خط المصحف',
+                  toArabicNumbers(_quranFontSize.round()),
+                ),
+                _infoRow(
+                  'متبقي عدّادات الأذكار',
+                  toArabicNumbers(totalAdhkarRemaining),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const AboutAppPage(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.info_outline),
+                        label: const Text('صفحة عن التطبيق'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: fbBlue,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () async {
+                          await Clipboard.setData(
+                            ClipboardData(text: _currentBackupJson()),
+                          );
+                          if (!mounted) return;
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('تم نسخ بيانات التطبيق المحفوظة'),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.copy, size: 18),
+                        label: const Text('نسخ البيانات'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _infoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Text(
+            '$label: ',
+            style: const TextStyle(
+              color: fbTextGrey,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                color: fbTextDark,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showReadSurahsSheet() {
     final summary = _readSurahsSummary();
     final completedCount = _completedSurahsCount();
@@ -2282,16 +2447,10 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                 ),
                 const SizedBox(width: 8),
                 _circleHeaderIcon(
-                  tooltip: 'المقاطع المحفوظة',
+                  tooltip: 'معلومات التطبيق المحفوظة',
                   icon: Icons.chat_bubble_outline_rounded,
                   badgeCount: _savedPosts.length,
-                  onTap: () {
-                    setState(() {
-                      _selectedTab = 3;
-                      _selectedFilter = 2;
-                    });
-                    _applyFilters();
-                  },
+                  onTap: _showSavedAppInfoSheet,
                 ),
               ],
             ),
