@@ -890,8 +890,6 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   Uint8List? _profileImageBytes;
 
   static const String quranAssetPath = 'lib/assets/quran_uthmani.json';
-  static const String appLogoUrl =
-      'https://raw.githubusercontent.com/moharady2006/my-images/main/logo_face_quraan.png';
   static const Color fbBlue = Color(0xFF1877F2);
   static const Color fbBg = Color(0xFFF0F2F5);
   static const Color fbIconBg = Color(0xFFE4E6EB);
@@ -2222,6 +2220,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                   icon: Icons.notifications_none_rounded,
                   badgeCount: completedSurahs,
                   englishBadge: true,
+                  largeBadge: true,
                   onTap: () {
                     setState(() => _selectedTab = 4);
                     _showReadSurahsSheet();
@@ -2331,6 +2330,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
     required VoidCallback onTap,
     int? badgeCount,
     bool englishBadge = false,
+    bool largeBadge = false,
   }) {
     final isSelected = _selectedTab == index;
     return Expanded(
@@ -2354,25 +2354,32 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                   Icon(icon, size: 26, color: isSelected ? fbBlue : fbTextGrey),
                   if (badgeCount != null)
                     Positioned(
-                      top: -5,
-                      left: -10,
+                      top: largeBadge ? -8 : -5,
+                      left: largeBadge ? -14 : -10,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5.5,
-                          vertical: 1.5,
+                        constraints: BoxConstraints(
+                          minWidth: largeBadge ? 22 : 16,
+                        ),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: largeBadge ? 6.5 : 5.5,
+                          vertical: largeBadge ? 2 : 1.5,
                         ),
                         decoration: BoxDecoration(
                           color: Colors.red,
-                          borderRadius: BorderRadius.circular(11),
+                          borderRadius: BorderRadius.circular(12),
+                          border: largeBadge
+                              ? Border.all(color: Colors.white, width: 1.5)
+                              : null,
                         ),
+                        alignment: Alignment.center,
                         child: Text(
                           englishBadge
                               ? (badgeCount > 99 ? '99+' : '$badgeCount')
                               : toArabicNumbers(badgeCount),
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: Colors.white,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.bold,
+                            fontSize: largeBadge ? 14.0 : 11.5,
+                            fontWeight: FontWeight.w900,
                             height: 1.1,
                           ),
                         ),
