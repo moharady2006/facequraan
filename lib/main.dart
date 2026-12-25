@@ -867,9 +867,12 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
 
   QuranReciter _selectedReciter = quranReciters.first;
   String? _activePostAudioId;
+  int? _activePostIndex;
+  int? _activeSurahNumber;
   int? _activeAyahNumber;
   int _queueEndAyah = 0;
   bool _isAudioLoading = false;
+  bool _isAdvancingQueue = false;
 
   final Map<String, int> _adhkarRemaining = {};
   final Set<String> _completionShownGroups = {};
@@ -1174,10 +1177,13 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   }
 
   Future<void> _stopAudio() async {
+    _isAdvancingQueue = false;
     await _audio.stop();
     if (!mounted) return;
     setState(() {
       _activePostAudioId = null;
+      _activePostIndex = null;
+      _activeSurahNumber = null;
       _activeAyahNumber = null;
       _queueEndAyah = 0;
       _isAudioLoading = false;
@@ -1190,8 +1196,14 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       return;
     }
 
+    final postIndex = _allPosts.indexWhere((p) => p.id == post.id);
+    if (postIndex == -1) return;
+
+    _isAdvancingQueue = true;
     setState(() {
       _activePostAudioId = post.id;
+      _activePostIndex = postIndex;
+      _activeSurahNumber = post.surahNumber;
       _activeAyahNumber = post.fromAyah;
       _queueEndAyah = post.toAyah;
       _isAudioLoading = true;
@@ -1221,6 +1233,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   }
 
   Future<void> _playCurrentQueuedAyah(int surahNumber) async {
+    if (!_isAdvancingQueue) return;
     final currentAyah = _activeAyahNumber;
     if (currentAyah == null || currentAyah > _queueEndAyah) {
       await _stopAudio();
@@ -1230,6 +1243,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
     final candidates = _buildFallbackReciters();
 
     for (int i = 0; i < candidates.length; i++) {
+      if (!_isAdvancingQueue) return;
       final reciter = candidates[i];
       try {
         final url = _audio.ayahUrl(
@@ -1238,7 +1252,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
           ayahNumber: currentAyah,
         );
         await _audio.playUrl(url);
-        if (!mounted) return;
+        if (!mounted || !_isAdvancingQueue) return;
         setState(() => _isAudioLoading = false);
 
         if (i > 0) {
@@ -1271,31 +1285,46 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   }
 
   Future<void> _playNextInPostQueue() async {
-    if (_activePostAudioId == null || _activeAyahNumber == null) return;
-    QuranPost? post;
-    for (final p in _allPosts) {
-      if (p.id == _activePostAudioId) {
-        post = p;
-        break;
-      }
-    }
-    if (post == null) {
+    if (!_isAdvancingQueue) return;
+    final currentIndex = _activePostIndex;
+    final currentAyah = _activeAyahNumber;
+    if (currentIndex == null || currentAyah == null) return;
+    if (currentIndex < 0 || currentIndex >= _allPosts.length) {
       await _stopAudio();
       return;
     }
 
-    final nextAyah = _activeAyahNumber! + 1;
-    if (nextAyah > _queueEndAyah) {
+    final currentPost = _allPosts[currentIndex];
+    final nextAyah = currentAyah + 1;
+
+    if (nextAyah <= _queueEndAyah) {
+      if (!mounted || !_isAdvancingQueue) return;
+      setState(() {
+        _activeAyahNumber = nextAyah;
+        _isAudioLoading = true;
+      });
+      await _playCurrentQueuedAyah(currentPost.surahNumber);
+      return;
+    }
+
+    // استكمال التلاوة تلقائياً إلى البوست التالي (ومن سورة لأخرى) حتى الضغط على إيقاف
+    final nextPostIndex = currentIndex + 1;
+    if (nextPostIndex >= _allPosts.length) {
       await _stopAudio();
       return;
     }
 
-    if (!mounted) return;
+    final nextPost = _allPosts[nextPostIndex];
+    if (!mounted || !_isAdvancingQueue) return;
     setState(() {
-      _activeAyahNumber = nextAyah;
+      _activePostIndex = nextPostIndex;
+      _activePostAudioId = nextPost.id;
+      _activeSurahNumber = nextPost.surahNumber;
+      _activeAyahNumber = nextPost.fromAyah;
+      _queueEndAyah = nextPost.toAyah;
       _isAudioLoading = true;
     });
-    await _playCurrentQueuedAyah(post.surahNumber);
+    await _playCurrentQueuedAyah(nextPost.surahNumber);
   }
 
   Future<void> _resetAllLocalData() async {
@@ -2132,7 +2161,9 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                   icon: Icons.ondemand_video_rounded,
                   onTap: () {
                     setState(() => _selectedTab = 2);
-                    if (_filteredPosts.isNotEmpty) {
+                    if (_activePostAudioId != null) {
+                      _stopAudio();
+                    } else if (_filteredPosts.isNotEmpty) {
                       _playPostRangeAudio(_filteredPosts.first);
                     }
                   },
@@ -2321,6 +2352,13 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   }
 
   Widget _buildQuickControlsBar() {
+    final activePost =
+        (_activePostIndex != null &&
+            _activePostIndex! >= 0 &&
+            _activePostIndex! < _allPosts.length)
+        ? _allPosts[_activePostIndex!]
+        : null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2495,7 +2533,9 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'آية ${toArabicNumbers(_activeAyahNumber ?? 1)} من ${toArabicNumbers(_queueEndAyah)} • ${_selectedReciter.nameAr}',
+                    activePost != null
+                        ? '${activePost.surahName} • آية ${toArabicNumbers(_activeAyahNumber ?? 1)} من ${toArabicNumbers(_queueEndAyah)} • ${_selectedReciter.nameAr}'
+                        : 'آية ${toArabicNumbers(_activeAyahNumber ?? 1)} من ${toArabicNumbers(_queueEndAyah)} • ${_selectedReciter.nameAr}',
                     style: const TextStyle(fontSize: 12.5, color: fbTextDark),
                   ),
                 ),
@@ -3209,7 +3249,12 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                           final isRead = _readPosts.contains(post.id);
                           final isSaved = _savedPosts.contains(post.id);
                           final isLastRead = _lastReadPostId == post.id;
-                          final isPlayingPost = _activePostAudioId == post.id;
+                          final isPlayingPost =
+                              _activePostAudioId == post.id ||
+                              (_activeSurahNumber == post.surahNumber &&
+                                  _activeAyahNumber != null &&
+                                  _activeAyahNumber! >= post.fromAyah &&
+                                  _activeAyahNumber! <= post.toAyah);
 
                           return Container(
                             margin: const EdgeInsets.only(top: 8),
@@ -3249,7 +3294,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                                       _withHoverTooltip(
                                         message: isPlayingPost
                                             ? 'إيقاف التلاوة'
-                                            : 'تلاوة من آية ${post.fromAyah} إلى ${post.toAyah}',
+                                            : 'تلاوة مستمرة بدءاً من آية ${post.fromAyah}',
                                         child: IconButton(
                                           onPressed: () =>
                                               _playPostRangeAudio(post),
