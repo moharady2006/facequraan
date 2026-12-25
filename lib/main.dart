@@ -554,6 +554,18 @@ class PrefsService {
     return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
   }
 
+  static void _seedAdhkarGroup(
+    Map<String, int> target,
+    SharedPreferences prefs,
+    String prefix,
+    List<DhikrItem> items,
+  ) {
+    for (int i = 0; i < items.length; i++) {
+      final key = '${prefix}_$i';
+      target[key] = prefs.getInt('adhkar_$key') ?? items[i].targetCount;
+    }
+  }
+
   static Future<SavedAppState> loadAll() async {
     final prefs = await SharedPreferences.getInstance();
     final today = todayKey();
@@ -562,16 +574,13 @@ class PrefsService {
     final savedPosts = (prefs.getStringList('saved_posts') ?? const []).toSet();
 
     final Map<String, int> adhkarRemaining = {};
-    for (int i = 0; i < morningAdhkar.length; i++) {
-      final key = 'morning_$i';
-      adhkarRemaining[key] =
-          prefs.getInt('adhkar_$key') ?? morningAdhkar[i].targetCount;
-    }
-    for (int i = 0; i < eveningAdhkar.length; i++) {
-      final key = 'evening_$i';
-      adhkarRemaining[key] =
-          prefs.getInt('adhkar_$key') ?? eveningAdhkar[i].targetCount;
-    }
+    _seedAdhkarGroup(adhkarRemaining, prefs, 'morning', morningAdhkar);
+    _seedAdhkarGroup(adhkarRemaining, prefs, 'evening', eveningAdhkar);
+    _seedAdhkarGroup(adhkarRemaining, prefs, 'prayer', prayerAdhkar);
+    _seedAdhkarGroup(adhkarRemaining, prefs, 'travel', travelAdhkar);
+    _seedAdhkarGroup(adhkarRemaining, prefs, 'ride', rideAdhkar);
+    _seedAdhkarGroup(adhkarRemaining, prefs, 'leave_home', leaveHomeAdhkar);
+    _seedAdhkarGroup(adhkarRemaining, prefs, 'enter_home', enterHomeAdhkar);
 
     Uint8List? imageBytes;
     final b64 = prefs.getString('user_profile_image_b64');
@@ -1214,19 +1223,203 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
     );
   }
 
+  void _seedLocalAdhkarGroup(String prefix, List<DhikrItem> items) {
+    for (int i = 0; i < items.length; i++) {
+      _adhkarRemaining.putIfAbsent('${prefix}_$i', () => items[i].targetCount);
+    }
+  }
+
   void _initAdhkarCounters() {
-    for (int i = 0; i < morningAdhkar.length; i++) {
-      _adhkarRemaining.putIfAbsent(
-        'morning_$i',
-        () => morningAdhkar[i].targetCount,
-      );
-    }
-    for (int i = 0; i < eveningAdhkar.length; i++) {
-      _adhkarRemaining.putIfAbsent(
-        'evening_$i',
-        () => eveningAdhkar[i].targetCount,
-      );
-    }
+    _seedLocalAdhkarGroup('morning', morningAdhkar);
+    _seedLocalAdhkarGroup('evening', eveningAdhkar);
+    _seedLocalAdhkarGroup('prayer', prayerAdhkar);
+    _seedLocalAdhkarGroup('travel', travelAdhkar);
+    _seedLocalAdhkarGroup('ride', rideAdhkar);
+    _seedLocalAdhkarGroup('leave_home', leaveHomeAdhkar);
+    _seedLocalAdhkarGroup('enter_home', enterHomeAdhkar);
+  }
+
+  void _openAdhkarPickerSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.72,
+            ),
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+              children: [
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: Text(
+                    'اختر مجموعة الأذكار',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: fbTextDark,
+                    ),
+                  ),
+                ),
+                const Divider(color: fbDivider),
+                ListTile(
+                  leading: const Icon(
+                    Icons.wb_sunny_rounded,
+                    color: Color(0xFF1565C0),
+                  ),
+                  title: const Text(
+                    'أذكار الصباح',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: const Text('تُقال من الفجر حتى شروق الشمس'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _openAdhkarStory(
+                      prefix: 'morning',
+                      storyTitle: 'أذكار الصباح',
+                      subtitle: 'تُقال من الفجر حتى شروق الشمس',
+                      items: morningAdhkar,
+                      accentColor: const Color(0xFF1565C0),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.nights_stay_rounded,
+                    color: Color(0xFF1B5E20),
+                  ),
+                  title: const Text(
+                    'أذكار المساء',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: const Text('تُقال من العصر حتى منتصف الليل'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _openAdhkarStory(
+                      prefix: 'evening',
+                      storyTitle: 'أذكار المساء',
+                      subtitle: 'تُقال من العصر حتى منتصف الليل',
+                      items: eveningAdhkar,
+                      accentColor: const Color(0xFF1B5E20),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.mosque_rounded, color: fbBlue),
+                  title: const Text(
+                    'أذكار الصلاة',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: const Text('الأذكار المشروعة دبر الصلوات المكتوبة'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _openAdhkarStory(
+                      prefix: 'prayer',
+                      storyTitle: 'أذكار الصلاة',
+                      subtitle: 'الأذكار المشروعة دبر الصلوات المكتوبة',
+                      items: prayerAdhkar,
+                      accentColor: fbBlue,
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.flight_takeoff_rounded,
+                    color: Color(0xFF6A1B9A),
+                  ),
+                  title: const Text(
+                    'أذكار السفر',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: const Text('دعاء السفر والبر والتقوى'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _openAdhkarStory(
+                      prefix: 'travel',
+                      storyTitle: 'أذكار السفر',
+                      subtitle: 'دعاء السفر والبر والتقوى',
+                      items: travelAdhkar,
+                      accentColor: const Color(0xFF6A1B9A),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.directions_car_rounded,
+                    color: Color(0xFF00695C),
+                  ),
+                  title: const Text(
+                    'أذكار ركوب الدابة',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: const Text('ذكر الركوب والتسبيح والتكبير'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _openAdhkarStory(
+                      prefix: 'ride',
+                      storyTitle: 'أذكار ركوب الدابة',
+                      subtitle: 'ذكر الركوب والتسبيح والتكبير',
+                      items: rideAdhkar,
+                      accentColor: const Color(0xFF00695C),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.logout_rounded,
+                    color: Color(0xFFEF6C00),
+                  ),
+                  title: const Text(
+                    'أذكار الخروج من المنزل',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: const Text('التوكل والاستعاذة عند مغادرة البيت'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _openAdhkarStory(
+                      prefix: 'leave_home',
+                      storyTitle: 'أذكار الخروج من المنزل',
+                      subtitle: 'التوكل والاستعاذة عند مغادرة البيت',
+                      items: leaveHomeAdhkar,
+                      accentColor: const Color(0xFFEF6C00),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.login_rounded,
+                    color: Color(0xFF2E7D32),
+                  ),
+                  title: const Text(
+                    'أذكار دخول المنزل',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: const Text('البسملة والتوكل والسلام على الأهل'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _openAdhkarStory(
+                      prefix: 'enter_home',
+                      storyTitle: 'أذكار دخول المنزل',
+                      subtitle: 'البسملة والتوكل والسلام على الأهل',
+                      items: enterHomeAdhkar,
+                      accentColor: const Color(0xFF2E7D32),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _stopAudio() async {
@@ -2071,15 +2264,9 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                 ),
                 const SizedBox(width: 8),
                 _circleHeaderIcon(
-                  tooltip: 'أذكار الصباح',
+                  tooltip: 'الأذكار (الصباح، المساء، الصلاة، السفر، المنزل)',
                   icon: Icons.add_rounded,
-                  onTap: () => _openAdhkarStory(
-                    prefix: 'morning',
-                    storyTitle: 'أذكار الصباح',
-                    subtitle: 'تُقال من الفجر حتى شروق الشمس',
-                    items: morningAdhkar,
-                    accentColor: const Color(0xFF1565C0),
-                  ),
+                  onTap: _openAdhkarPickerSheet,
                 ),
                 const SizedBox(width: 8),
                 _circleHeaderIcon(
