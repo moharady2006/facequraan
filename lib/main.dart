@@ -4323,16 +4323,107 @@ class _UserProfilePageState extends State<UserProfilePage> {
     super.dispose();
   }
 
-  Future<void> _pickImage() async {
+  Future<void> _pickImageFromSource(ImageSource source) async {
     final picker = ImagePicker();
     final picked = await picker.pickImage(
-      source: ImageSource.gallery,
+      source: source,
       imageQuality: 75,
     );
     if (picked == null) return;
     final bytes = await picked.readAsBytes();
     if (!mounted) return;
     setState(() => _draftImageBytes = bytes);
+  }
+
+  Future<void> _pickImage() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(
+                  Icons.photo_library_outlined,
+                  color: Color(0xFF1877F2),
+                ),
+                title: const Text('اختيار من المعرض'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await _pickImageFromSource(ImageSource.gallery);
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.camera_alt_outlined,
+                  color: Color(0xFF1877F2),
+                ),
+                title: const Text('التقاط صورة بالكاميرا'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await _pickImageFromSource(ImageSource.camera);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  DateTime? _parseBirthDate(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final parsed = DateTime.tryParse(trimmed);
+    if (parsed != null) return parsed;
+    final parts = trimmed.split(RegExp(r'[-/]'));
+    if (parts.length == 3) {
+      final y = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      final d = int.tryParse(parts[2]);
+      if (y != null && m != null && d != null) {
+        return DateTime(y, m, d);
+      }
+    }
+    return null;
+  }
+
+  Future<void> _pickBirthDate() async {
+    final now = DateTime.now();
+    final initial = _parseBirthDate(_dobCtrl.text) ?? DateTime(1980, 10, 1);
+    final safeInitial = initial.isAfter(now) ? DateTime(1980, 10, 1) : initial;
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: safeInitial,
+      firstDate: DateTime(1920, 1, 1),
+      lastDate: now,
+      helpText: 'اختر تاريخ الميلاد',
+      cancelText: 'إلغاء',
+      confirmText: 'تأكيد',
+      builder: (ctx, child) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Theme(
+          data: Theme.of(ctx).copyWith(
+            colorScheme: Theme.of(ctx).colorScheme.copyWith(
+              primary: const Color(0xFF1877F2),
+            ),
+          ),
+          child: child!,
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+
+    final formatted =
+        '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+    setState(() => _dobCtrl.text = formatted);
   }
 
   Future<void> _sendBackupToGmail() async {
@@ -4495,9 +4586,19 @@ class _UserProfilePageState extends State<UserProfilePage> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _dobCtrl,
-                        decoration: const InputDecoration(
+                        readOnly: true,
+                        onTap: _pickBirthDate,
+                        decoration: InputDecoration(
                           labelText: 'تاريخ الميلاد',
-                          border: OutlineInputBorder(),
+                          hintText: 'اضغط لاختيار التاريخ من التقويم',
+                          border: const OutlineInputBorder(),
+                          suffixIcon: IconButton(
+                            onPressed: _pickBirthDate,
+                            icon: const Icon(
+                              Icons.calendar_month_rounded,
+                              color: Color(0xFF1877F2),
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 12),
