@@ -1,73 +1,10 @@
-name: Build Signed Release APK
+- name: Build Split Release APKs
+        run: flutter build apk --release --split-per-abi --android-skip-build-dependency-validation
 
-on:
-  push:
-    branches: [ main, master ]
-  workflow_dispatch:
-
-jobs:
-  build-release:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Cache pub dependencies
-        uses: actions/cache@v4
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-pub-
-
-      - name: Cache Gradle caches & wrapper
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
-
-      - name: Install Flutter dependencies
-        run: flutter pub get
-
-      - name: Decode Keystore & create key.properties
-        shell: bash
-        run: |
-          mkdir -p android/app
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/app/upload-keystore.jks
-          cat << 'EOF' > android/key.properties
-          storeFile=upload-keystore.jks
-          storePassword=${{ secrets.ANDROID_STORE_PASSWORD }}
-          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
-          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
-          EOF
-
-      - name: Build Signed Release APK
-        run: flutter build apk --release --android-skip-build-dependency-validation
-
-      - name: Upload Release APK artifact
+      - name: Upload Split Release APKs artifact
         uses: actions/upload-artifact@v4
         with:
-          name: facequran-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-
-      - name: Cleanup sensitive signing files
-        if: always()
-        run: |
-          rm -f android/app/upload-keystore.jks android/key.properties
+          name: facequran-split-release-apks
+          path: |
+            build/app/outputs/flutter-apk/app-*-release.apk
+          if-no-files-found: error
