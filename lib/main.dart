@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:audio_service/audio_service.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -319,6 +320,210 @@ class _FacebookLoginScreenState extends State<FacebookLoginScreen> {
   }
 }
 
+enum AdhkarArtKind {
+  morningSun,
+  eveningMoon,
+  prayerMihrab,
+  mountTrack,
+  exitDoor,
+  enterHome,
+}
+
+class AdhkarIllustrationBadge extends StatelessWidget {
+  final AdhkarArtKind kind;
+  final Color accentColor;
+  final double size;
+
+  const AdhkarIllustrationBadge({
+    super.key,
+    required this.kind,
+    required this.accentColor,
+    this.size = 54,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: accentColor.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+      ),
+      child: CustomPaint(
+        painter: _AdhkarArtPainter(kind: kind, color: accentColor),
+      ),
+    );
+  }
+}
+
+class _AdhkarArtPainter extends CustomPainter {
+  final AdhkarArtKind kind;
+  final Color color;
+
+  const _AdhkarArtPainter({required this.kind, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.1
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final fill = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    final w = size.width;
+    final h = size.height;
+
+    switch (kind) {
+      case AdhkarArtKind.morningSun:
+        final horizonY = h * 0.68;
+        canvas.drawLine(
+          Offset(w * 0.16, horizonY),
+          Offset(w * 0.84, horizonY),
+          stroke,
+        );
+        canvas.drawArc(
+          Rect.fromCircle(center: Offset(w * 0.5, horizonY), radius: w * 0.22),
+          math.pi,
+          math.pi,
+          false,
+          fill,
+        );
+        for (int i = 0; i < 5; i++) {
+          final angle = math.pi + (math.pi / 4) * i;
+          final innerR = w * 0.28;
+          final outerR = w * 0.38;
+          canvas.drawLine(
+            Offset(
+              w * 0.5 + math.cos(angle) * innerR,
+              horizonY + math.sin(angle) * innerR,
+            ),
+            Offset(
+              w * 0.5 + math.cos(angle) * outerR,
+              horizonY + math.sin(angle) * outerR,
+            ),
+            stroke,
+          );
+        }
+        break;
+
+      case AdhkarArtKind.eveningMoon:
+        final moonRect = Rect.fromLTWH(w * 0.24, h * 0.22, w * 0.44, h * 0.44);
+        canvas.drawArc(moonRect, 0.55, math.pi * 1.45, true, fill);
+        canvas.drawCircle(
+          Offset(w * 0.56, h * 0.37),
+          w * 0.15,
+          Paint()..color = color.withValues(alpha: 0.10),
+        );
+        canvas.drawCircle(Offset(w * 0.74, h * 0.28), 2.2, fill);
+        canvas.drawCircle(Offset(w * 0.79, h * 0.52), 1.7, fill);
+        break;
+
+      case AdhkarArtKind.prayerMihrab:
+        final path = Path()
+          ..moveTo(w * 0.26, h * 0.82)
+          ..lineTo(w * 0.26, h * 0.48)
+          ..quadraticBezierTo(w * 0.5, h * 0.15, w * 0.74, h * 0.48)
+          ..lineTo(w * 0.74, h * 0.82)
+          ..close();
+        canvas.drawPath(path, stroke);
+        canvas.drawLine(
+          Offset(w * 0.18, h * 0.82),
+          Offset(w * 0.82, h * 0.82),
+          stroke,
+        );
+        canvas.drawCircle(Offset(w * 0.5, h * 0.56), 3.0, fill);
+        break;
+
+      case AdhkarArtKind.mountTrack:
+        final road = Path()
+          ..moveTo(w * 0.16, h * 0.74)
+          ..cubicTo(
+            w * 0.36,
+            h * 0.74,
+            w * 0.42,
+            h * 0.36,
+            w * 0.66,
+            h * 0.36,
+          )
+          ..lineTo(w * 0.80, h * 0.36);
+        canvas.drawPath(road, stroke);
+        // رأس سهم يمثل الاتجاه والحركة
+        final arrow = Path()
+          ..moveTo(w * 0.70, h * 0.26)
+          ..lineTo(w * 0.83, h * 0.36)
+          ..lineTo(w * 0.70, h * 0.46);
+        canvas.drawPath(arrow, stroke);
+        canvas.drawCircle(Offset(w * 0.22, h * 0.74), 4.0, fill);
+        break;
+
+      case AdhkarArtKind.exitDoor:
+        final frame = RRect.fromRectAndRadius(
+          Rect.fromLTWH(w * 0.22, h * 0.18, w * 0.38, h * 0.64),
+          const Radius.circular(3),
+        );
+        canvas.drawRRect(frame, stroke);
+        canvas.drawLine(
+          Offset(w * 0.48, h * 0.50),
+          Offset(w * 0.84, h * 0.50),
+          stroke,
+        );
+        final arrow = Path()
+          ..moveTo(w * 0.73, h * 0.39)
+          ..lineTo(w * 0.85, h * 0.50)
+          ..lineTo(w * 0.73, h * 0.61);
+        canvas.drawPath(arrow, stroke);
+        break;
+
+      case AdhkarArtKind.enterHome:
+        final house = Path()
+          ..moveTo(w * 0.50, h * 0.18)
+          ..lineTo(w * 0.82, h * 0.44)
+          ..lineTo(w * 0.74, h * 0.44)
+          ..lineTo(w * 0.74, h * 0.82)
+          ..lineTo(w * 0.26, h * 0.82)
+          ..lineTo(w * 0.26, h * 0.44)
+          ..lineTo(w * 0.18, h * 0.44)
+          ..close();
+        canvas.drawPath(house, stroke);
+        canvas.drawRect(
+          Rect.fromLTWH(w * 0.43, h * 0.56, w * 0.14, h * 0.26),
+          fill,
+        );
+        break;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _AdhkarArtPainter oldDelegate) {
+    return oldDelegate.kind != kind || oldDelegate.color != color;
+  }
+}
+
+class AdhkarGroupSpec {
+  final String prefix;
+  final String title;
+  final String subtitle;
+  final List<DhikrItem> items;
+  final Color accentColor;
+  final AdhkarArtKind artKind;
+
+  const AdhkarGroupSpec({
+    required this.prefix,
+    required this.title,
+    required this.subtitle,
+    required this.items,
+    required this.accentColor,
+    required this.artKind,
+  });
+}
+
 String toEnglishNumbers(String input) {
   const arabic = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
   const english = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -530,8 +735,10 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   static const fbBlue = Color(0xFF1877F2);
   static const fbBg = Color(0xFFF0F2F5);
   static const fbTextDark = Color(0xFF050505);
+  static const fbTextGrey = Color(0xFF65676B);
   static const fbDivider = Color(0xFFCED0D4);
   static const readCardBorder = Color(0xFF2E7D32);
+  static const readCardBg = Color(0xFFE8F5E9);
 
   final ScrollController _feedScrollController = ScrollController();
   final QuranAudioController _audio = QuranAudioController();
@@ -541,6 +748,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   List<QuranPost> _displayPosts = [];
   List<MapEntry<int, String>> _surahIndex = const [];
   final Map<int, List<dynamic>> _tafsirCache = {};
+  final Map<String, int> _adhkarRemaining = {};
 
   QuranReciter _selectedReciter = quranReciters.first;
   int? _pinnedStartSurahNumber;
@@ -553,6 +761,57 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   int? _activeAyahNumber;
   bool _isAdvancingQueue = false;
   bool _isAudioLoading = false;
+
+  late final List<AdhkarGroupSpec> _adhkarGroups = [
+    AdhkarGroupSpec(
+      prefix: 'morning',
+      title: 'أذكار الصباح',
+      subtitle: 'من الفجر حتى شروق الشمس',
+      items: morningAdhkar,
+      accentColor: const Color(0xFF1565C0),
+      artKind: AdhkarArtKind.morningSun,
+    ),
+    AdhkarGroupSpec(
+      prefix: 'evening',
+      title: 'أذكار المساء',
+      subtitle: 'من العصر حتى منتصف الليل',
+      items: eveningAdhkar,
+      accentColor: const Color(0xFF1B5E20),
+      artKind: AdhkarArtKind.eveningMoon,
+    ),
+    AdhkarGroupSpec(
+      prefix: 'prayer',
+      title: 'أذكار الصلاة',
+      subtitle: 'عقب الصلوات المكتوبة',
+      items: prayerAdhkar,
+      accentColor: fbBlue,
+      artKind: AdhkarArtKind.prayerMihrab,
+    ),
+    AdhkarGroupSpec(
+      prefix: 'ride',
+      title: 'أذكار ركوب الدابة',
+      subtitle: 'ذكر الركوب والتسبيح والتكبير',
+      items: rideAdhkar,
+      accentColor: const Color(0xFF00695C),
+      artKind: AdhkarArtKind.mountTrack,
+    ),
+    AdhkarGroupSpec(
+      prefix: 'leave_home',
+      title: 'أذكار الخروج من المنزل',
+      subtitle: 'التوكل والاستعاذة عند مغادرة البيت',
+      items: leaveHomeAdhkar,
+      accentColor: const Color(0xFFEF6C00),
+      artKind: AdhkarArtKind.exitDoor,
+    ),
+    AdhkarGroupSpec(
+      prefix: 'enter_home',
+      title: 'أذكار دخول المنزل',
+      subtitle: 'البسملة والتوكل والسلام على الأهل',
+      items: enterHomeAdhkar,
+      accentColor: const Color(0xFF2E7D32),
+      artKind: AdhkarArtKind.enterHome,
+    ),
+  ];
 
   @override
   void initState() {
@@ -570,10 +829,21 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       }
     });
 
+    _initAdhkarCounters();
     _loadQuran();
   }
 
-  // لا نوقف الصوت عند قفل الشاشة أو الخروج للخلفية
+  void _initAdhkarCounters() {
+    for (final group in _adhkarGroups) {
+      for (int i = 0; i < group.items.length; i++) {
+        _adhkarRemaining.putIfAbsent(
+          '${group.prefix}_$i',
+          () => group.items[i].targetCount,
+        );
+      }
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {}
 
@@ -584,6 +854,292 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     _wordSearchCtrl.dispose();
     _audio.dispose();
     super.dispose();
+  }
+
+  void _openAdhkarPickerSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.auto_stories_rounded, color: fbBlue),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'جميع الأذكار',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                          color: fbTextDark,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const Divider(color: fbDivider),
+                const SizedBox(height: 6),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: _adhkarGroups.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (_, i) {
+                      final group = _adhkarGroups[i];
+                      final completed = List.generate(group.items.length, (idx) {
+                        final rem = _adhkarRemaining['${group.prefix}_$idx'] ??
+                            group.items[idx].targetCount;
+                        return rem == 0 ? 1 : 0;
+                      }).fold(0, (a, b) => a + b);
+
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _openAdhkarStory(group);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF7F9FC),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: group.accentColor.withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              AdhkarIllustrationBadge(
+                                kind: group.artKind,
+                                accentColor: group.accentColor,
+                                size: 54,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      group.title,
+                                      style: const TextStyle(
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: fbTextDark,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      group.subtitle,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        color: fbTextGrey,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: group.accentColor.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  '$completed/${group.items.length}',
+                                  style: TextStyle(
+                                    color: group.accentColor,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openAdhkarStory(AdhkarGroupSpec group) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final items = group.items;
+          final completed = List.generate(items.length, (i) {
+            final rem = _adhkarRemaining['${group.prefix}_$i'] ??
+                items[i].targetCount;
+            return rem == 0 ? 1 : 0;
+          }).fold(0, (a, b) => a + b);
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: SafeArea(
+              child: SizedBox(
+                height: MediaQuery.of(ctx).size.height * 0.82,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          AdhkarIllustrationBadge(
+                            kind: group.artKind,
+                            accentColor: group.accentColor,
+                            size: 46,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '${group.title} ($completed/${items.length})',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: group.accentColor,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () {
+                              setState(() {
+                                for (int i = 0; i < items.length; i++) {
+                                  _adhkarRemaining['${group.prefix}_$i'] =
+                                      items[i].targetCount;
+                                }
+                              });
+                              setModalState(() {});
+                            },
+                            icon: const Icon(Icons.refresh),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: const Icon(Icons.close),
+                          ),
+                        ],
+                      ),
+                      const Divider(color: fbDivider),
+                      Expanded(
+                        child: ListView.separated(
+                          itemCount: items.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (_, i) {
+                            final item = items[i];
+                            final key = '${group.prefix}_$i';
+                            final rem =
+                                _adhkarRemaining[key] ?? item.targetCount;
+                            final isDone = rem == 0;
+
+                            return Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: isDone
+                                    ? readCardBg
+                                    : const Color(0xFFF7F9FC),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isDone
+                                      ? readCardBorder
+                                      : group.accentColor.withValues(
+                                          alpha: 0.35,
+                                        ),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${item.title} • ${item.countLabel}',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: isDone
+                                          ? readCardBorder
+                                          : group.accentColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    item.text,
+                                    style: const TextStyle(
+                                      fontSize: 17,
+                                      height: 1.85,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    height: 42,
+                                    child: ElevatedButton(
+                                      onPressed: isDone
+                                          ? null
+                                          : () {
+                                              setState(() {
+                                                _adhkarRemaining[key] = rem - 1;
+                                              });
+                                              setModalState(() {});
+                                            },
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: isDone
+                                            ? readCardBorder
+                                            : group.accentColor,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      child: Text(
+                                        isDone
+                                            ? 'اكتمل (0)'
+                                            : 'عداد القراءة: $rem',
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _loadQuran() async {
@@ -993,6 +1549,11 @@ class _QuranFeedPageState extends State<QuranFeedPage>
           style: TextStyle(color: fbBlue, fontWeight: FontWeight.w900),
         ),
         actions: [
+          IconButton(
+            tooltip: 'الأذكار',
+            icon: const Icon(Icons.add_circle_outline_rounded, color: fbBlue),
+            onPressed: _openAdhkarPickerSheet,
+          ),
           IconButton(
             tooltip: 'فهرس المصحف والبحث عن السورة',
             icon: const Icon(Icons.menu_book_rounded, color: fbBlue),
