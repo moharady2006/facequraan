@@ -7,12 +7,12 @@ class QuranBackgroundAudioHandler extends BaseAudioHandler with SeekHandler {
   void Function()? onSkipNextCallback;
   void Function()? onSkipPreviousCallback;
   void Function()? onStopCallback;
-  void Function(void Function() onComplete)? onTrackCompleted;
+  void Function()? onTrackCompletedCallback;
 
   QuranBackgroundAudioHandler() {
     _configure();
     _player.onPlayerComplete.listen((_) {
-      onTrackCompleted?.call(() {});
+      onTrackCompletedCallback?.call();
     });
   }
 
@@ -57,9 +57,7 @@ class QuranBackgroundAudioHandler extends BaseAudioHandler with SeekHandler {
           MediaControl.skipToNext,
           MediaControl.stop,
         ],
-        systemActions: const {
-          MediaAction.seekTo,
-        },
+        systemActions: const {MediaAction.seekTo},
         androidCompactActionIndices: const [0, 1, 2],
         processingState: AudioProcessingState.loading,
         playing: true,
@@ -91,14 +89,10 @@ class QuranBackgroundAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   @override
-  Future<void> skipToNext() async {
-    onSkipNextCallback?.call();
-  }
+  Future<void> skipToNext() async => onSkipNextCallback?.call();
 
   @override
-  Future<void> skipToPrevious() async {
-    onSkipPreviousCallback?.call();
-  }
+  Future<void> skipToPrevious() async => onSkipPreviousCallback?.call();
 
   @override
   Future<void> stop() async {
@@ -113,7 +107,5 @@ class QuranBackgroundAudioHandler extends BaseAudioHandler with SeekHandler {
     await super.stop();
   }
 
-  Future<void> disposeHandler() async {
-    await _player.dispose();
-  }
+  Future<void> disposeHandler() async => _player.dispose();
 }
