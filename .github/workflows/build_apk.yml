@@ -28,13 +28,13 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build Split Release APKs
-        run: flutter build apk --release --split-per-abi --android-skip-build-dependency-validation
+      - name: Build Release APK
+        run: flutter build apk --release --android-skip-build-dependency-validation
 
-      - name: Upload Split Release APKs artifact
+      - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: facequran-split-release-apks
-          path: build/app/outputs/flutter-apk/app-*-release.apk
+          name: facequran-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
