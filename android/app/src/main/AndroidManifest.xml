@@ -23,7 +23,6 @@
             </intent-filter>
         </activity>
 
-        <!-- خدمة التشغيل المستمر في الخلفية لـ audio_service -->
         <service
             android:name="com.ryanheise.audioservice.AudioService"
             android:foregroundServiceType="mediaPlayback"
