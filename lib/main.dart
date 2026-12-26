@@ -441,34 +441,14 @@ const List<QuranReciter> quranReciters = [
     everyAyahFolder: 'Alafasy_128kbps',
   ),
   QuranReciter(
-    id: 'minshawi_mujawwad',
-    nameAr: 'محمد صديق المنشاوي (مجود)',
-    everyAyahFolder: 'Minshawy_Mujawwad_192kbps',
-  ),
-  QuranReciter(
-    id: 'minshawi_murattal',
-    nameAr: 'محمد صديق المنشاوي (مرتل)',
-    everyAyahFolder: 'Minshawy_Murattal_128kbps',
-  ),
-  QuranReciter(
-    id: 'husary',
-    nameAr: 'محمود خليل الحصري',
-    everyAyahFolder: 'Husary_128kbps',
-  ),
-  QuranReciter(
-    id: 'sudais',
-    nameAr: 'عبد الرحمن السديس',
-    everyAyahFolder: 'Abdurrahmaan_As-Sudais_192kbps',
-  ),
-  QuranReciter(
     id: 'abdul_basit_murattal',
     nameAr: 'عبد الباسط عبد الصمد (مرتل)',
-    everyAyahFolder: 'Abdul_Basit_Murattal_128kbps',
+    everyAyahFolder: 'Abdul_Basit_Murattal_192kbps',
   ),
   QuranReciter(
     id: 'abdul_basit_mujawwad',
     nameAr: 'عبد الباسط عبد الصمد (مجود)',
-    everyAyahFolder: 'Abdul_Basit_Mujawwad_192kbps',
+    everyAyahFolder: 'Abdul_Basit_Mujawwad_128kbps',
   ),
   QuranReciter(
     id: 'banna',
@@ -479,6 +459,36 @@ const List<QuranReciter> quranReciters = [
     id: 'mustafa_ismail',
     nameAr: 'مصطفى إسماعيل',
     everyAyahFolder: 'Mustafa_Ismail_48kbps',
+  ),
+  QuranReciter(
+    id: 'fares_abbad',
+    nameAr: 'فارس عباد',
+    everyAyahFolder: 'Fares_Abbad_64kbps',
+  ),
+  QuranReciter(
+    id: 'ahmed_ajamy',
+    nameAr: 'أحمد العجمي',
+    everyAyahFolder: 'Ahmed_ibn_Ali_al-Ajamy_128kbps',
+  ),
+  QuranReciter(
+    id: 'minshawi_murattal',
+    nameAr: 'محمد صديق المنشاوي (مرتل)',
+    everyAyahFolder: 'Minshawy_Murattal_128kbps',
+  ),
+  QuranReciter(
+    id: 'minshawi_mujawwad',
+    nameAr: 'محمد صديق المنشاوي (مجود)',
+    everyAyahFolder: 'Minshawy_Mujawwad_192kbps',
+  ),
+  QuranReciter(
+    id: 'husary',
+    nameAr: 'محمود خليل الحصري',
+    everyAyahFolder: 'Husary_128kbps',
+  ),
+  QuranReciter(
+    id: 'sudais',
+    nameAr: 'عبد الرحمن السديس',
+    everyAyahFolder: 'Abdurrahmaan_As-Sudais_192kbps',
   ),
 ];
 
@@ -1180,34 +1190,13 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                   'البريد المحفوظ',
                   _email.trim().isEmpty ? 'غير مسجل' : _email.trim(),
                 ),
-                _infoRow(
-                  'السور المكتملة',
-                  '$completedSurahs / 114',
-                ),
-                _infoRow(
-                  'الصفحات المقروءة',
-                  '${_readPosts.length}',
-                ),
-                _infoRow(
-                  'الصفحات المحفوظة',
-                  '${_savedPosts.length}',
-                ),
-                _infoRow(
-                  'ورد اليوم',
-                  '$effectiveDailyCount',
-                ),
-                _infoRow(
-                  'القارئ المختار',
-                  _selectedReciter.nameAr,
-                ),
-                _infoRow(
-                  'حجم خط المصحف',
-                  '${_quranFontSize.round()}',
-                ),
-                _infoRow(
-                  'متبقي عدّادات الأذكار',
-                  '$totalAdhkarRemaining',
-                ),
+                _infoRow('السور المكتملة', '$completedSurahs / 114'),
+                _infoRow('الصفحات المقروءة', '${_readPosts.length}'),
+                _infoRow('الصفحات المحفوظة', '${_savedPosts.length}'),
+                _infoRow('ورد اليوم', '$effectiveDailyCount'),
+                _infoRow('القارئ المختار', _selectedReciter.nameAr),
+                _infoRow('حجم خط المصحف', '${_quranFontSize.round()}'),
+                _infoRow('متبقي عدّادات الأذكار', '$totalAdhkarRemaining'),
                 const SizedBox(height: 18),
                 Row(
                   children: [
