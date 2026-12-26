@@ -832,6 +832,7 @@ class QuranPost {
   final String ayahsText;
   final String normalizedSearchText;
   final bool isFullSurah;
+  final bool startsWithSurahHeader;
 
   QuranPost({
     required this.id,
@@ -847,6 +848,7 @@ class QuranPost {
     required this.ayahsText,
     required this.normalizedSearchText,
     required this.isFullSurah,
+    required this.startsWithSurahHeader,
   });
 }
 
@@ -899,6 +901,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   int? _activePostIndex;
   int? _activeSurahNumber;
   int? _activeAyahNumber;
+  int _queueIndexInPost = 0;
   int _queueEndAyah = 0;
   bool _isAudioLoading = false;
   bool _isAdvancingQueue = false;
@@ -1187,11 +1190,11 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                   '${toArabicNumbers(114)} / ${toArabicNumbers(completedSurahs)}',
                 ),
                 _infoRow(
-                  'المقاطع المقروءة',
+                  'الصفحات المقروءة',
                   toArabicNumbers(_readPosts.length),
                 ),
                 _infoRow(
-                  'المقاطع المحفوظة',
+                  'الصفحات المحفوظة',
                   toArabicNumbers(_savedPosts.length),
                 ),
                 _infoRow(
@@ -1374,15 +1377,15 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                           separatorBuilder: (_, __) => const Divider(height: 1),
                           itemBuilder: (_, i) {
                             final surahFirstPost = summary[i].key;
-                            final readChunks = summary[i].value;
-                            final totalChunks = _allPosts
+                            final readPages = summary[i].value;
+                            final totalPages = _allPosts
                                 .where(
                                   (p) =>
                                       p.surahNumber ==
                                       surahFirstPost.surahNumber,
                                 )
                                 .length;
-                            final isFullRead = readChunks == totalChunks;
+                            final isFullRead = readPages == totalPages;
 
                             return ListTile(
                               leading: Icon(
@@ -1399,8 +1402,8 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                               ),
                               subtitle: Text(
                                 isFullRead
-                                    ? 'مكتملة ($readChunks/$totalChunks مقاطع)'
-                                    : 'تمت قراءة $readChunks من $totalChunks مقاطع',
+                                    ? 'مكتملة ($readPages/$totalPages صفحات)'
+                                    : 'تمت قراءة $readPages من $totalPages صفحات',
                               ),
                               onTap: () {
                                 Navigator.pop(ctx);
@@ -1642,6 +1645,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       _activePostIndex = null;
       _activeSurahNumber = null;
       _activeAyahNumber = null;
+      _queueIndexInPost = 0;
       _queueEndAyah = 0;
       _isAudioLoading = false;
     });
@@ -1662,13 +1666,16 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   Future<void> _jumpToPostIndex(int targetIndex) async {
     if (targetIndex < 0 || targetIndex >= _allPosts.length) return;
     final targetPost = _allPosts[targetIndex];
+    if (targetPost.ayahs.isEmpty) return;
+
     _isAdvancingQueue = true;
     setState(() {
       _activePostAudioId = targetPost.id;
       _activePostIndex = targetIndex;
       _activeSurahNumber = targetPost.surahNumber;
-      _activeAyahNumber = targetPost.fromAyah;
-      _queueEndAyah = targetPost.toAyah;
+      _queueIndexInPost = 0;
+      _activeAyahNumber = targetPost.ayahs.first.numberInSurah;
+      _queueEndAyah = targetPost.ayahs.last.numberInSurah;
       _isAudioLoading = true;
     });
     _scheduleAutoScrollToPost(targetPost.id, force: true);
@@ -1710,7 +1717,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   Future<void> _playCurrentQueuedAyah(int surahNumber) async {
     if (!_isAdvancingQueue) return;
     final currentAyah = _activeAyahNumber;
-    if (currentAyah == null || currentAyah > _queueEndAyah) {
+    if (currentAyah == null) {
       await _stopAudio();
       return;
     }
@@ -1762,20 +1769,21 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   Future<void> _playNextInPostQueue() async {
     if (!_isAdvancingQueue) return;
     final currentIndex = _activePostIndex;
-    final currentAyah = _activeAyahNumber;
-    if (currentIndex == null || currentAyah == null) return;
-    if (currentIndex < 0 || currentIndex >= _allPosts.length) {
+    if (currentIndex == null ||
+        currentIndex < 0 ||
+        currentIndex >= _allPosts.length) {
       await _stopAudio();
       return;
     }
 
     final currentPost = _allPosts[currentIndex];
-    final nextAyah = currentAyah + 1;
+    final nextQueueIndex = _queueIndexInPost + 1;
 
-    if (nextAyah <= _queueEndAyah) {
+    if (nextQueueIndex < currentPost.ayahs.length) {
       if (!mounted || !_isAdvancingQueue) return;
       setState(() {
-        _activeAyahNumber = nextAyah;
+        _queueIndexInPost = nextQueueIndex;
+        _activeAyahNumber = currentPost.ayahs[nextQueueIndex].numberInSurah;
         _isAudioLoading = true;
       });
       await _playCurrentQueuedAyah(currentPost.surahNumber);
@@ -1813,7 +1821,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
             ],
           ),
           content: const Text(
-            'سيتم حذف المقاطع المقروءة والمحفوظة وعدّادات الأذكار والورد اليومي وبيانات الحساب نهائياً.',
+            'سيتم حذف الصفحات المقروءة والمحفوظة وعدّادات الأذكار والورد اليومي وبيانات الحساب نهائياً.',
             style: TextStyle(fontSize: 14.5, height: 1.7, color: fbTextDark),
           ),
           actions: [
@@ -2345,8 +2353,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                   onChanged: (reciter) async {
                     if (reciter == null) return;
                     await _stopAudio();
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setString('selected_reciter_id', reciter.id);
+                    await PrefsService.saveReciterId(reciter.id);
                     if (!mounted) return;
                     setState(() => _selectedReciter = reciter);
                     setSheetState(() {});
@@ -2357,7 +2364,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                   contentPadding: EdgeInsets.zero,
                   activeColor: const Color(0xFF8C7A4B),
                   title: const Text(
-                    'نمط صفحة المصحف للبوست',
+                    'نمط صفحة مصحف المدينة',
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                   ),
                   subtitle: Text(
@@ -2690,7 +2697,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                 ),
                 _navTabIcon(
                   index: 3,
-                  tooltip: 'المقاطع المقروءة',
+                  tooltip: 'الصفحات المقروءة',
                   icon: Icons.storefront_outlined,
                   onTap: () {
                     setState(() {
@@ -2901,7 +2908,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'تذكير اليوم: اقرأ بوستاً من ${toArabicNumbers(5)} آيات للحفاظ على وردك.',
+                    'تذكير اليوم: اقرأ صفحة من مصحف المدينة للحفاظ على وردك.',
                     style: const TextStyle(
                       color: fbTextDark,
                       fontSize: 13,
@@ -3088,8 +3095,8 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                           children: [
                             Text(
                               activePost != null
-                                  ? '${activePost.surahName} • آية ${toArabicNumbers(_activeAyahNumber ?? 1)} من ${toArabicNumbers(_queueEndAyah)} • ${_selectedReciter.nameAr}'
-                                  : 'آية ${toArabicNumbers(_activeAyahNumber ?? 1)} من ${toArabicNumbers(_queueEndAyah)} • ${_selectedReciter.nameAr}',
+                                  ? '${activePost.surahName} • ص ${toArabicNumbers(activePost.pageNumber)} • آية ${toArabicNumbers(_activeAyahNumber ?? 1)} • ${_selectedReciter.nameAr}'
+                                  : 'آية ${toArabicNumbers(_activeAyahNumber ?? 1)} • ${_selectedReciter.nameAr}',
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 color: fbTextDark,
@@ -3101,7 +3108,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                             if (_activePostIndex != null &&
                                 _allPosts.isNotEmpty)
                               Text(
-                                'مقطع ${toArabicNumbers(_activePostIndex! + 1)} من ${toArabicNumbers(_allPosts.length)}',
+                                'صفحة ${toArabicNumbers(_activePostIndex! + 1)} من ${toArabicNumbers(_allPosts.length)}',
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: fbTextGrey,
@@ -3111,7 +3118,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                         ),
                       ),
                       _withHoverTooltip(
-                        message: 'المقطع السابق',
+                        message: 'الصفحة السابقة',
                         child: IconButton(
                           onPressed:
                               (_activePostIndex != null && _activePostIndex! > 0)
@@ -3123,7 +3130,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                         ),
                       ),
                       _withHoverTooltip(
-                        message: 'المقطع التالي',
+                        message: 'الصفحة التالية',
                         child: IconButton(
                           onPressed:
                               (_activePostIndex != null &&
@@ -3138,7 +3145,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                       _withHoverTooltip(
                         message: _autoFollowActivePost
                             ? 'إيقاف التتبع التلقائي'
-                            : 'تفعيل التتبع التلقائي للبوست النشط',
+                            : 'تفعيل التتبع التلقائي للصفحة النشطة',
                         child: IconButton(
                           onPressed: () {
                             final nextState = !_autoFollowActivePost;
@@ -3318,7 +3325,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       (p) => p.id == _lastReadPostId,
     );
     if (targetIndex == -1 || !_feedScrollController.hasClients) return;
-    final approxOffset = (targetIndex * 310).toDouble();
+    final approxOffset = (targetIndex * 390).toDouble();
     _feedScrollController.animateTo(
       approxOffset,
       duration: const Duration(milliseconds: 450),
@@ -3398,9 +3405,8 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
   }
 
   Future<void> _copyFormattedPost(QuranPost post) async {
-    final header = post.isFullSurah
-        ? '${post.surahName} (السورة كاملة)'
-        : '${post.surahName} (${toArabicNumbers(post.fromAyah)} - ${toArabicNumbers(post.toAyah)})';
+    final header =
+        '${post.surahName} • صفحة ${toArabicNumbers(post.pageNumber)} (${toArabicNumbers(post.fromAyah)} - ${toArabicNumbers(post.toAyah)})';
     final formatted = '$header\n\n${post.ayahsText}\n\n— facequran';
 
     try {
@@ -3409,7 +3415,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('تم نسخ الآيات بتنسيق واضح')),
+          const SnackBar(content: Text('تم نسخ صفحة المصحف بتنسيق واضح')),
         );
     } catch (e) {
       if (!mounted) return;
@@ -3504,7 +3510,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
     if (rawAyah.isNotEmpty) {
       if (ayahQuery != null && ayahQuery > 0) {
         list = list
-            .where((p) => ayahQuery >= p.fromAyah && ayahQuery <= p.toAyah)
+            .where((p) => p.ayahs.any((a) => a.numberInSurah == ayahQuery))
             .toList();
       } else {
         list = const [];
@@ -3534,10 +3540,13 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
         throw const FormatException('بنية JSON لا تحتوي على قائمة surahs');
       }
 
-      final List<QuranPost> posts = [];
       final Map<int, String> surahIndexMap = {};
+      // تجميع الآيات حسب (صفحة المصحف، رقم السورة) للحفاظ على ترتيب مصحف المدينة
+      final Map<String, _PageSurahBucket> buckets = {};
+      final List<String> bucketOrder = [];
+
       for (final surah in rawSurahs) {
-        final int sNum = surah['number'];
+        final int sNum = int.tryParse(surah['number'].toString()) ?? 1;
         final String sName = surah['name']?.toString() ?? '';
         surahIndexMap[sNum] = sName;
         final String rawRev = surah['revelationType']?.toString() ?? '';
@@ -3545,84 +3554,68 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
             ? 'مكية'
             : 'مدنية';
         final List ayahs = surah['ayahs'] as List;
-        final int totalAyahs = ayahs.length;
 
-        if (totalAyahs <= 10) {
-          final Set<int> coveredJuz = {
-            for (final a in ayahs)
-              if (a['juz'] != null) int.tryParse(a['juz'].toString()) ?? 1,
-          };
-          final ayahItems = ayahs
-              .map(
-                (a) => QuranAyahItem(
-                  numberInSurah: int.tryParse(a['numberInSurah'].toString()) ?? 1,
-                  text: a['text']?.toString() ?? '',
-                ),
-              )
-              .toList();
-          final combinedText = ayahItems
-              .map(
-                (a) => '${a.text} ﴿${toArabicNumbers(a.numberInSurah)}﴾',
-              )
-              .join(' ');
-          posts.add(
-            QuranPost(
-              id: '${sNum}_1_$totalAyahs',
+        for (final a in ayahs) {
+          final int ayahNum =
+              int.tryParse(a['numberInSurah'].toString()) ?? 1;
+          final int pageNum = int.tryParse(a['page'].toString()) ?? 1;
+          final int juzNum = int.tryParse(a['juz'].toString()) ?? 1;
+          final String text = a['text']?.toString() ?? '';
+
+          final key = '${pageNum.toString().padLeft(3, '0')}_${sNum.toString().padLeft(3, '0')}';
+          final bucket = buckets.putIfAbsent(key, () {
+            bucketOrder.add(key);
+            return _PageSurahBucket(
+              pageNumber: pageNum,
               surahNumber: sNum,
               surahName: sName,
               revelationType: revType,
-              juzNumber: coveredJuz.isEmpty ? 1 : coveredJuz.first,
-              juzNumbers: coveredJuz.isEmpty ? {1} : coveredJuz,
-              pageNumber: ayahs.first['page'] ?? 1,
-              fromAyah: 1,
-              toAyah: totalAyahs,
-              ayahs: ayahItems,
-              ayahsText: combinedText,
-              normalizedSearchText: _normalizeArabic(combinedText),
-              isFullSurah: true,
-            ),
-          );
-        } else {
-          for (int i = 0; i < totalAyahs; i += 5) {
-            final int end = (i + 5 < totalAyahs) ? i + 5 : totalAyahs;
-            final chunk = ayahs.sublist(i, end);
-            final Set<int> coveredJuz = {
-              for (final a in chunk)
-                if (a['juz'] != null) int.tryParse(a['juz'].toString()) ?? 1,
-            };
-            final ayahItems = chunk
-                .map(
-                  (a) => QuranAyahItem(
-                    numberInSurah:
-                        int.tryParse(a['numberInSurah'].toString()) ?? 1,
-                    text: a['text']?.toString() ?? '',
-                  ),
-                )
-                .toList();
-            final combinedText = ayahItems
-                .map(
-                  (a) => '${a.text} ﴿${toArabicNumbers(a.numberInSurah)}﴾',
-                )
-                .join(' ');
-            posts.add(
-              QuranPost(
-                id: '${sNum}_${chunk.first['numberInSurah']}_${chunk.last['numberInSurah']}',
-                surahNumber: sNum,
-                surahName: sName,
-                revelationType: revType,
-                juzNumber: coveredJuz.isEmpty ? 1 : coveredJuz.first,
-                juzNumbers: coveredJuz.isEmpty ? {1} : coveredJuz,
-                pageNumber: chunk.first['page'] ?? 1,
-                fromAyah: chunk.first['numberInSurah'],
-                toAyah: chunk.last['numberInSurah'],
-                ayahs: ayahItems,
-                ayahsText: combinedText,
-                normalizedSearchText: _normalizeArabic(combinedText),
-                isFullSurah: false,
-              ),
+              totalSurahAyahs: ayahs.length,
             );
-          }
+          });
+          bucket.juzNumbers.add(juzNum);
+          bucket.ayahs.add(
+            QuranAyahItem(numberInSurah: ayahNum, text: text),
+          );
         }
+      }
+
+      bucketOrder.sort();
+      final List<QuranPost> posts = [];
+
+      for (final key in bucketOrder) {
+        final b = buckets[key]!;
+        if (b.ayahs.isEmpty) continue;
+
+        final fromAyah = b.ayahs.first.numberInSurah;
+        final toAyah = b.ayahs.last.numberInSurah;
+        final startsHeader = fromAyah == 1;
+        final isFullSurah = fromAyah == 1 && toAyah == b.totalSurahAyahs;
+
+        final combinedText = b.ayahs
+            .map(
+              (a) => '${a.text} ﴿${toArabicNumbers(a.numberInSurah)}﴾',
+            )
+            .join(' ');
+
+        posts.add(
+          QuranPost(
+            id: 'p${b.pageNumber}_s${b.surahNumber}_${fromAyah}_$toAyah',
+            surahNumber: b.surahNumber,
+            surahName: b.surahName,
+            revelationType: b.revelationType,
+            juzNumber: b.juzNumbers.isEmpty ? 1 : b.juzNumbers.first,
+            juzNumbers: b.juzNumbers.isEmpty ? {1} : b.juzNumbers,
+            pageNumber: b.pageNumber,
+            fromAyah: fromAyah,
+            toAyah: toAyah,
+            ayahs: b.ayahs,
+            ayahsText: combinedText,
+            normalizedSearchText: _normalizeArabic(combinedText),
+            isFullSurah: isFullSurah,
+            startsWithSurahHeader: startsHeader,
+          ),
+        );
       }
 
       final sortedIndex = surahIndexMap.entries.toList()
@@ -3664,11 +3657,11 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       }
     }
     return [
-      for (int i = post.fromAyah - 1; i < post.toAyah; i++)
-        if (i < surahAyahs.length)
+      for (final a in post.ayahs)
+        if (a.numberInSurah - 1 < surahAyahs.length)
           {
-            'number': toArabicNumbers(surahAyahs[i]['numberInSurah']),
-            'text': surahAyahs[i]['text'].toString(),
+            'number': toArabicNumbers(a.numberInSurah),
+            'text': surahAyahs[a.numberInSurah - 1]['text'].toString(),
           },
     ];
   }
@@ -3695,9 +3688,9 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'التفسير الميسر • ${post.surahName}',
+                      'التفسير الميسر • ${post.surahName} (ص ${toArabicNumbers(post.pageNumber)})',
                       style: const TextStyle(
-                        fontSize: 18,
+                        fontSize: 17,
                         fontWeight: FontWeight.bold,
                         color: fbBlue,
                       ),
@@ -3825,6 +3818,48 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
     );
   }
 
+  Widget _buildSurahHeaderBanner(QuranPost post, {required bool isRead}) {
+    final showBasmala = post.surahNumber != 1 && post.surahNumber != 9;
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+          decoration: BoxDecoration(
+            color: isRead ? const Color(0xFFD7EEDB) : const Color(0xFFEDE4CC),
+            border: Border.all(color: const Color(0xFF8C7A4B), width: 1.1),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            post.surahName,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+              color: Color(0xFF3E3219),
+            ),
+          ),
+        ),
+        if (showBasmala)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Text(
+              'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF4A3E23),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _buildClassicPostBody(
     QuranPost post, {
     required bool isRead,
@@ -3837,40 +3872,48 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
         color: isRead ? readVerseBg : const Color(0xFFF0F6FF),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Text.rich(
-        TextSpan(
-          style: TextStyle(
-            fontFamily: 'Cairo',
-            fontSize: _quranFontSize,
-            height: 2.15,
-            color: fbTextDark,
+      child: Column(
+        children: [
+          if (post.startsWithSurahHeader)
+            _buildSurahHeaderBanner(post, isRead: isRead),
+          Text.rich(
+            TextSpan(
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: _quranFontSize,
+                height: 2.15,
+                color: fbTextDark,
+              ),
+              children: [
+                for (final ayah in post.ayahs) ...[
+                  TextSpan(
+                    text: '${ayah.text} ',
+                    style: (isPlayingPost &&
+                            _activeAyahNumber == ayah.numberInSurah)
+                        ? const TextStyle(
+                            color: fbBlue,
+                            fontWeight: FontWeight.bold,
+                            backgroundColor: Color(0xFFDCEBFF),
+                          )
+                        : null,
+                  ),
+                  TextSpan(
+                    text: '﴿${toArabicNumbers(ayah.numberInSurah)}﴾ ',
+                    style: TextStyle(
+                      color: (isPlayingPost &&
+                              _activeAyahNumber == ayah.numberInSurah)
+                          ? fbBlue
+                          : fbTextGrey,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            textAlign: TextAlign.justify,
+            textDirection: TextDirection.rtl,
           ),
-          children: [
-            for (final ayah in post.ayahs) ...[
-              TextSpan(
-                text: '${ayah.text} ',
-                style: (isPlayingPost && _activeAyahNumber == ayah.numberInSurah)
-                    ? const TextStyle(
-                        color: fbBlue,
-                        fontWeight: FontWeight.bold,
-                        backgroundColor: Color(0xFFDCEBFF),
-                      )
-                    : null,
-              ),
-              TextSpan(
-                text: '﴿${toArabicNumbers(ayah.numberInSurah)}﴾ ',
-                style: TextStyle(
-                  color: (isPlayingPost && _activeAyahNumber == ayah.numberInSurah)
-                      ? fbBlue
-                      : fbTextGrey,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ],
-        ),
-        textAlign: TextAlign.center,
-        textDirection: TextDirection.rtl,
+        ],
       ),
     );
   }
@@ -3888,7 +3931,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
           color: isRead ? const Color(0xFFEAF5EC) : const Color(0xFFFAF7F0),
           border: Border.all(
             color: isRead ? readCardBorder : const Color(0xFF8C7A4B),
-            width: 1.4,
+            width: 1.5,
           ),
         ),
         child: Column(
@@ -3927,69 +3970,79 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                   width: 0.9,
                 ),
               ),
-              child: Text.rich(
-                TextSpan(
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: _quranFontSize,
-                    height: 2.25,
-                    color: fbTextDark,
-                  ),
-                  children: [
-                    for (final ayah in post.ayahs) ...[
-                      TextSpan(
-                        text: '${ayah.text} ',
-                        style: (isPlayingPost &&
-                                _activeAyahNumber == ayah.numberInSurah)
-                            ? const TextStyle(
-                                color: fbBlue,
-                                fontWeight: FontWeight.bold,
-                                backgroundColor: Color(0xFFDCEBFF),
-                              )
-                            : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (post.startsWithSurahHeader)
+                    _buildSurahHeaderBanner(post, isRead: isRead),
+                  Text.rich(
+                    TextSpan(
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: _quranFontSize,
+                        height: 2.25,
+                        color: fbTextDark,
                       ),
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: (isPlayingPost &&
+                      children: [
+                        for (final ayah in post.ayahs) ...[
+                          TextSpan(
+                            text: '${ayah.text} ',
+                            style: (isPlayingPost &&
                                     _activeAyahNumber == ayah.numberInSurah)
-                                ? fbBlue.withValues(alpha: 0.14)
-                                : const Color(0xFFF0E8D5),
-                            border: Border.all(
-                              color: (isPlayingPost &&
-                                      _activeAyahNumber == ayah.numberInSurah)
-                                  ? fbBlue
-                                  : const Color(0xFF8C7A4B),
-                              width: 1,
+                                ? const TextStyle(
+                                    color: fbBlue,
+                                    fontWeight: FontWeight.bold,
+                                    backgroundColor: Color(0xFFDCEBFF),
+                                  )
+                                : null,
+                          ),
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: (isPlayingPost &&
+                                        _activeAyahNumber == ayah.numberInSurah)
+                                    ? fbBlue.withValues(alpha: 0.14)
+                                    : const Color(0xFFF0E8D5),
+                                border: Border.all(
+                                  color: (isPlayingPost &&
+                                          _activeAyahNumber ==
+                                              ayah.numberInSurah)
+                                      ? fbBlue
+                                      : const Color(0xFF8C7A4B),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Text(
+                                toArabicNumbers(ayah.numberInSurah),
+                                style: TextStyle(
+                                  fontSize: (_quranFontSize * 0.52)
+                                      .clamp(11.0, 15.0),
+                                  fontWeight: FontWeight.bold,
+                                  color: (isPlayingPost &&
+                                          _activeAyahNumber ==
+                                              ayah.numberInSurah)
+                                      ? fbBlue
+                                      : const Color(0xFF4A3E23),
+                                  height: 1.2,
+                                ),
+                              ),
                             ),
                           ),
-                          child: Text(
-                            toArabicNumbers(ayah.numberInSurah),
-                            style: TextStyle(
-                              fontSize: (_quranFontSize * 0.52).clamp(11.0, 15.0),
-                              fontWeight: FontWeight.bold,
-                              color: (isPlayingPost &&
-                                      _activeAyahNumber == ayah.numberInSurah)
-                                  ? fbBlue
-                                  : const Color(0xFF4A3E23),
-                              height: 1.2,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const TextSpan(text: ' '),
-                    ],
-                  ],
-                ),
-                textAlign: TextAlign.justify,
-                textDirection: TextDirection.rtl,
+                          const TextSpan(text: ' '),
+                        ],
+                      ],
+                    ),
+                    textAlign: TextAlign.justify,
+                    textDirection: TextDirection.rtl,
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 6),
@@ -3997,9 +4050,9 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
               child: Text(
                 'صفحة ${toArabicNumbers(post.pageNumber)} • ${post.revelationType}',
                 style: const TextStyle(
-                  fontSize: 11.5,
-                  color: Color(0xFF6E6246),
-                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                  color: Color(0xFF5C4E2E),
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -4070,7 +4123,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                                       const SizedBox(height: 8),
                                       Text(
                                         _selectedJuz != null
-                                            ? 'لا توجد مقاطع مطابقة للجزء ${toArabicNumbers(_selectedJuz)} مع الفلاتر الحالية.'
+                                            ? 'لا توجد صفحات مطابقة للجزء ${toArabicNumbers(_selectedJuz)} مع الفلاتر الحالية.'
                                             : 'لا توجد نتائج مطابقة للبحث الحالي.',
                                         textAlign: TextAlign.center,
                                       ),
@@ -4093,8 +4146,10 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                                 _activePostAudioId == post.id ||
                                 (_activeSurahNumber == post.surahNumber &&
                                     _activeAyahNumber != null &&
-                                    _activeAyahNumber! >= post.fromAyah &&
-                                    _activeAyahNumber! <= post.toAyah);
+                                    post.ayahs.any(
+                                      (a) =>
+                                          a.numberInSurah == _activeAyahNumber,
+                                    ));
 
                             return Container(
                               key: _keyForPost(post.id),
@@ -4116,15 +4171,13 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                                   ListTile(
                                     leading: _buildPostMushafAvatar(size: 40),
                                     title: Text(
-                                      post.isFullSurah
-                                          ? '${post.surahName} • كاملة'
-                                          : '${post.surahName} (${toArabicNumbers(post.fromAyah)} - ${toArabicNumbers(post.toAyah)})',
+                                      'صفحة ${toArabicNumbers(post.pageNumber)} • ${post.surahName}',
                                       style: const TextStyle(
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
                                     subtitle: Text(
-                                      'الجزء ${toArabicNumbers(post.juzNumber)} • صفحة ${toArabicNumbers(post.pageNumber)} • ${post.revelationType}',
+                                      'الجزء ${toArabicNumbers(post.juzNumber)} • آيات ${toArabicNumbers(post.fromAyah)}–${toArabicNumbers(post.toAyah)} • ${post.revelationType}',
                                     ),
                                     trailing: Row(
                                       mainAxisSize: MainAxisSize.min,
@@ -4149,7 +4202,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                                         _withHoverTooltip(
                                           message: isPlayingPost
                                               ? 'إيقاف التلاوة'
-                                              : 'تلاوة مستمرة بدءاً من آية ${post.fromAyah}',
+                                              : 'تلاوة مستمرة للصفحة بدءاً من آية ${post.fromAyah}',
                                           child: IconButton(
                                             onPressed: () =>
                                                 _playPostRangeAudio(post),
@@ -4164,7 +4217,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                                           ),
                                         ),
                                         _withHoverTooltip(
-                                          message: 'نسخ الآيات بتنسيق واضح',
+                                          message: 'نسخ صفحة المصحف بتنسيق واضح',
                                           child: IconButton(
                                             onPressed: () =>
                                                 _copyFormattedPost(post),
@@ -4207,7 +4260,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                                             : fbTextGrey,
                                         tooltip: isRead
                                             ? 'إلغاء تحديد المقروء'
-                                            : 'تحديد كمقروء',
+                                            : 'تحديد الصفحة كمقروءة',
                                       ),
                                       _singleLineActionButton(
                                         onPressed: () =>
@@ -4224,7 +4277,7 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
                                             : fbTextGrey,
                                         tooltip: isSaved
                                             ? 'إزالة من المحفوظات'
-                                            : 'حفظ المقطع',
+                                            : 'حفظ الصفحة',
                                       ),
                                       _singleLineActionButton(
                                         onPressed: () => _showTafsir(post),
@@ -4249,6 +4302,24 @@ class _QuranFeedPageState extends State<QuranFeedPage> {
       ),
     );
   }
+}
+
+class _PageSurahBucket {
+  final int pageNumber;
+  final int surahNumber;
+  final String surahName;
+  final String revelationType;
+  final int totalSurahAyahs;
+  final Set<int> juzNumbers = {};
+  final List<QuranAyahItem> ayahs = [];
+
+  _PageSurahBucket({
+    required this.pageNumber,
+    required this.surahNumber,
+    required this.surahName,
+    required this.revelationType,
+    required this.totalSurahAyahs,
+  });
 }
 
 class UserProfilePage extends StatefulWidget {
