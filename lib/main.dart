@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:audio_service/audio_service.dart';
@@ -6,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'adhkar_data.dart';
 import 'data/prophet_stories_audio.dart';
@@ -22,7 +22,7 @@ Future<void> main() async {
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.dark,
+      statusBarIconBrightness: Brightness.light,
       systemNavigationBarColor: Colors.white,
       systemNavigationBarIconBrightness: Brightness.dark,
     ),
@@ -161,7 +161,7 @@ class FaceQuranApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: faceQuranNavigatorKey,
-      title: 'facequran',
+      title: 'Facequran',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         primaryColor: const Color(0xFF1877F2),
@@ -170,170 +170,42 @@ class FaceQuranApp extends StatelessWidget {
       ),
       home: const Directionality(
         textDirection: TextDirection.rtl,
-        child: AuthEntryGate(),
+        child: SplashWelcomeScreen(),
       ),
     );
   }
 }
 
-class AuthEntryGate extends StatefulWidget {
-  const AuthEntryGate({super.key});
+class SplashWelcomeScreen extends StatefulWidget {
+  const SplashWelcomeScreen({super.key});
 
   @override
-  State<AuthEntryGate> createState() => _AuthEntryGateState();
+  State<SplashWelcomeScreen> createState() => _SplashWelcomeScreenState();
 }
 
-class _AuthEntryGateState extends State<AuthEntryGate> {
-  static const _kRememberLogin = 'auth_remember_login_v1';
-  static const _kSessionActive = 'auth_session_active_v1';
-
-  bool _loading = true;
-  bool _authenticated = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _checkSession();
-  }
-
-  Future<void> _checkSession() async {
-    final prefs = await SharedPreferences.getInstance();
-    final remember = prefs.getBool(_kRememberLogin) ?? false;
-    final active = prefs.getBool(_kSessionActive) ?? false;
-    if (!mounted) return;
-    setState(() {
-      _authenticated = remember && active;
-      _loading = false;
-    });
-  }
-
-  Future<void> _onAuthenticated(bool remember) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_kRememberLogin, remember);
-    await prefs.setBool(_kSessionActive, true);
-    if (!mounted) return;
-    setState(() => _authenticated = true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_loading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFF1877F2),
-        body: Center(child: CircularProgressIndicator(color: Colors.white)),
-      );
-    }
-    if (!_authenticated) {
-      return FacebookLoginScreen(onAuthenticated: _onAuthenticated);
-    }
-    return const QuranFeedPage();
-  }
-}
-
-class FacebookLoginScreen extends StatefulWidget {
-  final Future<void> Function(bool remember) onAuthenticated;
-  const FacebookLoginScreen({super.key, required this.onAuthenticated});
-
-  @override
-  State<FacebookLoginScreen> createState() => _FacebookLoginScreenState();
-}
-
-class _FacebookLoginScreenState extends State<FacebookLoginScreen> {
+class _SplashWelcomeScreenState extends State<SplashWelcomeScreen> {
   static const fbBlue = Color(0xFF1877F2);
-  static const _kSavedEmail = 'auth_saved_email_v1';
-  static const _kRememberLogin = 'auth_remember_login_v1';
-
-  final _emailCtrl = TextEditingController();
-  final _passCtrl = TextEditingController();
-  final _localAuth = LocalAuthentication();
-
-  bool _rememberMe = true;
-  bool _canUseBiometrics = false;
-  bool _busy = false;
-  bool _obscurePass = true;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _initAuth();
-  }
-
-  Future<void> _initAuth() async {
-    final prefs = await SharedPreferences.getInstance();
-    final remember = prefs.getBool(_kRememberLogin) ?? true;
-    final savedEmail = prefs.getString(_kSavedEmail) ?? '';
-    bool supported = false;
-    try {
-      supported = await _localAuth.canCheckBiometrics ||
-          await _localAuth.isDeviceSupported();
-    } catch (_) {
-      supported = false;
-    }
-    if (!mounted) return;
-    setState(() {
-      _rememberMe = remember;
-      if (remember && savedEmail.isNotEmpty) _emailCtrl.text = savedEmail;
-      _canUseBiometrics = supported;
-    });
-  }
-
-  Future<void> _loginWithForm() async {
-    final email = _emailCtrl.text.trim();
-    if (email.isEmpty || !email.contains('@') || _passCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('أدخل بريد Gmail صحيح وكلمة المرور.')),
-      );
-      return;
-    }
-    setState(() => _busy = true);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_kRememberLogin, _rememberMe);
-    await prefs.setString('user_email', email);
-
-    final namePart = email.split('@').first;
-    final capitalized = namePart.isNotEmpty
-        ? '${namePart[0].toUpperCase()}${namePart.substring(1)}'
-        : 'محمد';
-    if (prefs.getString('user_first_name') == null) {
-      await prefs.setString('user_first_name', capitalized);
-    }
-
-    if (_rememberMe) {
-      await prefs.setString(_kSavedEmail, email);
-    } else {
-      await prefs.remove(_kSavedEmail);
-    }
-    await widget.onAuthenticated(_rememberMe);
-    if (mounted) setState(() => _busy = false);
-  }
-
-  Future<void> _loginWithBiometrics() async {
-    if (!_canUseBiometrics) return;
-    setState(() => _busy = true);
-    try {
-      final ok = await _localAuth.authenticate(
-        localizedReason: 'استخدم بصمة الإصبع للدخول إلى facequran',
-        options: const AuthenticationOptions(
-          biometricOnly: true,
-          stickyAuth: true,
+    _timer = Timer(const Duration(seconds: 5), () {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => const Directionality(
+            textDirection: TextDirection.rtl,
+            child: QuranFeedPage(),
+          ),
         ),
       );
-      if (ok && mounted) await widget.onAuthenticated(_rememberMe);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تعذر التحقق بالبصمة على هذا الجهاز.')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    });
   }
 
   @override
   void dispose() {
-    _emailCtrl.dispose();
-    _passCtrl.dispose();
+    _timer?.cancel();
     super.dispose();
   }
 
@@ -343,71 +215,49 @@ class _FacebookLoginScreenState extends State<FacebookLoginScreen> {
       backgroundColor: fbBlue,
       body: SafeArea(
         child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(22),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Card(
-                color: Colors.white,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      const Text(
-                        'facequran',
-                        style: TextStyle(
-                          color: fbBlue,
-                          fontSize: 34,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _emailCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'البريد الإلكتروني (Gmail)',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _passCtrl,
-                        obscureText: _obscurePass,
-                        decoration: InputDecoration(
-                          labelText: 'كلمة المرور',
-                          border: const OutlineInputBorder(),
-                          suffixIcon: IconButton(
-                            onPressed: () =>
-                                setState(() => _obscurePass = !_obscurePass),
-                            icon: Icon(
-                              _obscurePass
-                                  ? Icons.visibility_off
-                                  : Icons.visibility,
-                            ),
-                          ),
-                        ),
-                      ),
-                      CheckboxListTile(
-                        value: _rememberMe,
-                        onChanged: (v) =>
-                            setState(() => _rememberMe = v ?? false),
-                        title: const Text('حفظ بيانات الدخول'),
-                      ),
-                      ElevatedButton(
-                        onPressed: _busy ? null : _loginWithForm,
-                        child: const Text('تسجيل الدخول'),
-                      ),
-                      if (_canUseBiometrics)
-                        TextButton.icon(
-                          onPressed: _busy ? null : _loginWithBiometrics,
-                          icon: const Icon(Icons.fingerprint),
-                          label: const Text('الدخول ببصمة الإصبع'),
-                        ),
-                    ],
-                  ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 96,
+                height: 96,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(26),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x33000000),
+                      blurRadius: 18,
+                      offset: Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.menu_book_rounded,
+                  color: fbBlue,
+                  size: 52,
                 ),
               ),
-            ),
+              const SizedBox(height: 22),
+              const Text(
+                'Facequran',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 38,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.4,
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'يرحب بك',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -893,7 +743,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   String _userFirstName = 'محمد';
   String _userLastName = '';
   String? _userPhotoBase64;
-  bool _rememberLogin = true;
 
   String? _activePostId;
   int? _activePostIndex;
@@ -985,7 +834,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      _rememberLogin = prefs.getBool('auth_remember_login_v1') ?? true;
       _userEmail = prefs.getString('user_email') ??
           prefs.getString('auth_saved_email_v1') ??
           '';
@@ -1014,22 +862,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       _userEmail = email;
       if (photoB64 != null) _userPhotoBase64 = photoB64;
     });
-  }
-
-  Future<void> _logoutToLoginScreen() async {
-    await _stopAudio();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('auth_session_active_v1', false);
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (_) => const Directionality(
-          textDirection: TextDirection.rtl,
-          child: AuthEntryGate(),
-        ),
-      ),
-      (_) => false,
-    );
   }
 
   void _initAdhkarCounters() {
@@ -1268,7 +1100,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                             ),
                           ),
                           Text(
-                            'facequran • صدقة جارية ومجانية',
+                            'Facequran • صدقة جارية ومجانية',
                             style: TextStyle(
                               fontSize: 12,
                               color: fbTextGrey,
@@ -2971,7 +2803,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
         backgroundColor: Colors.white,
         elevation: 0,
         title: const Text(
-          'facequran',
+          'Facequran',
           style: TextStyle(
             color: fbBlue,
             fontSize: 27,
@@ -2990,10 +2822,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             padding: EdgeInsets.zero,
             icon: const Icon(Icons.menu, color: fbTextDark),
             onSelected: (value) async {
-              if (value == 'logout') {
-                await _logoutToLoginScreen();
-                return;
-              }
               if (value == 'profile') {
                 _openProfileDialog();
                 return;
@@ -3041,20 +2869,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                   value: 'reciter:${r.id}',
                   child: Text(r.nameAr),
                 ),
-              const PopupMenuDivider(),
-              const PopupMenuItem<String>(
-                value: 'logout',
-                child: Row(
-                  children: [
-                    Icon(Icons.logout, size: 18, color: Colors.red),
-                    SizedBox(width: 8),
-                    Text(
-                      'تسجيل الخروج',
-                      style: TextStyle(color: Colors.red),
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
         ],
