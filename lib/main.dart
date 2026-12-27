@@ -738,6 +738,7 @@ class QuranFeedPage extends StatefulWidget {
 class _QuranFeedPageState extends State<QuranFeedPage>
     with WidgetsBindingObserver {
   static const fbBlue = Color(0xFF1877F2);
+  static const fbRed = Color(0xFFE41E3F);
   static const fbBg = Color(0xFFF0F2F5);
   static const fbTextDark = Color(0xFF050505);
   static const fbTextGrey = Color(0xFF65676B);
@@ -1753,7 +1754,12 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                           ),
                         ),
                         IconButton(
-                          onPressed: () => Navigator.pop(ctx),
+                          onPressed: () async {
+                            if (_activeStoryTitle != null) {
+                              await _stopAudio();
+                            }
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          },
                           icon: const Icon(Icons.close),
                         ),
                       ],
@@ -2656,23 +2662,28 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                       ),
                       if (t.$2 == 4 && readSurahsCount > 0)
                         Positioned(
-                          top: -4,
-                          right: -8,
+                          top: -5,
+                          left: -9,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
+                              horizontal: 5,
                               vertical: 1,
                             ),
                             decoration: BoxDecoration(
-                              color: readCardBorder,
+                              color: fbRed,
                               borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: Colors.white,
+                                width: 1.2,
+                              ),
                             ),
                             child: Text(
-                              toArabicIndicNumbers(readSurahsCount),
+                              '$readSurahsCount',
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w900,
+                                height: 1.05,
                               ),
                             ),
                           ),
