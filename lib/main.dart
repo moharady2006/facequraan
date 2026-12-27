@@ -312,7 +312,7 @@ class QuranRadioStation {
 const List<QuranRadioStation> fallbackQuranRadioStations = [
   QuranRadioStation(
     name: 'إذاعة القرآن الكريم - القاهرة',
-    reciter: 'بث مباشر متنوع',
+    reciter: 'بث مباشر • القاهرة (98.2 FM)',
     streamUrl: 'https://stream.radiojar.com/8s5u5tpdtwzuv',
   ),
   QuranRadioStation(
@@ -1486,7 +1486,12 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             .toList();
 
         if (radios.isNotEmpty && mounted) {
-          setState(() => _radioStations = radios);
+          final cairoStation = fallbackQuranRadioStations.first;
+          final merged = <QuranRadioStation>[
+            cairoStation,
+            ...radios.where((r) => r.streamUrl != cairoStation.streamUrl),
+          ];
+          setState(() => _radioStations = merged);
         }
       }
     } catch (_) {
