@@ -5,6 +5,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'adhkar_data.dart';
@@ -288,6 +289,15 @@ class _FacebookLoginScreenState extends State<FacebookLoginScreen> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kRememberLogin, _rememberMe);
     await prefs.setString('user_email', email);
+
+    final namePart = email.split('@').first;
+    final capitalized = namePart.isNotEmpty
+        ? '${namePart[0].toUpperCase()}${namePart.substring(1)}'
+        : 'محمد';
+    if (prefs.getString('user_first_name') == null) {
+      await prefs.setString('user_first_name', capitalized);
+    }
+
     if (_rememberMe) {
       await prefs.setString(_kSavedEmail, email);
     } else {
@@ -878,6 +888,9 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   bool _isIndexSheetOpen = false;
 
   String _userEmail = '';
+  String _userFirstName = 'محمد';
+  String _userLastName = '';
+  String? _userPhotoBase64;
   bool _rememberLogin = true;
 
   String? _activePostId;
@@ -970,6 +983,30 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       _userEmail = prefs.getString('user_email') ??
           prefs.getString('auth_saved_email_v1') ??
           '';
+      _userFirstName = prefs.getString('user_first_name') ?? 'محمد';
+      _userLastName = prefs.getString('user_last_name') ?? '';
+      _userPhotoBase64 = prefs.getString('user_photo_base64');
+    });
+  }
+
+  Future<void> _saveUserProfile(
+    String first,
+    String last,
+    String email,
+    String? photoB64,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user_first_name', first);
+    await prefs.setString('user_last_name', last);
+    await prefs.setString('user_email', email);
+    if (photoB64 != null) {
+      await prefs.setString('user_photo_base64', photoB64);
+    }
+    setState(() {
+      _userFirstName = first;
+      _userLastName = last;
+      _userEmail = email;
+      if (photoB64 != null) _userPhotoBase64 = photoB64;
     });
   }
 
@@ -1173,6 +1210,366 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  void _openAppAboutSheet() {
+    const email = 'moharady2006@gmail.com';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE7F3FF),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.menu_book_rounded,
+                        color: fbBlue,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'عن تطبيق فيس قرءان',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: fbTextDark,
+                            ),
+                          ),
+                          Text(
+                            'facequran • صدقة جارية ومجانية',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: fbTextGrey,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF7F9FC),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: fbDivider),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'هذا التطبيق (فيس قرءان) تطبيق مجاني خالص لوجه الله تعالى، ومسموح لجميع المسلمين استخدامه ونشره والانتفاع به.',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          height: 1.8,
+                          fontWeight: FontWeight.w700,
+                          color: fbTextDark,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Divider(color: fbDivider),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: const [
+                          Icon(
+                            Icons.volunteer_activism_outlined,
+                            size: 18,
+                            color: readCardBorder,
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'تصميم وتطوير: العبد الفقير إلى الله محمد راضي أحمد',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: readCardText,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'ومن يريد اقتراح إضافة أو تعديل فليراسلنا على البريد الإلكتروني:',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: fbTextGrey,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: fbBlue.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.email_outlined,
+                              size: 18,
+                              color: fbBlue,
+                            ),
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: SelectableText(
+                                email,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: fbBlue,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'نسخ البريد الإلكتروني',
+                              icon: const Icon(
+                                Icons.copy_rounded,
+                                size: 19,
+                                color: fbBlue,
+                              ),
+                              onPressed: () async {
+                                await Clipboard.setData(
+                                  const ClipboardData(text: email),
+                                );
+                                if (!ctx.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('تم نسخ البريد الإلكتروني'),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openProfileDialog() {
+    final firstCtrl = TextEditingController(text: _userFirstName);
+    final lastCtrl = TextEditingController(text: _userLastName);
+    final emailCtrl = TextEditingController(text: _userEmail);
+    String? tempPhotoB64 = _userPhotoBase64;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          ImageProvider? imageProvider;
+          if (tempPhotoB64 != null) {
+            try {
+              imageProvider = MemoryImage(base64Decode(tempPhotoB64!));
+            } catch (_) {}
+          }
+
+          Future<void> pickImage() async {
+            try {
+              final picker = ImagePicker();
+              final picked =
+                  await picker.pickImage(source: ImageSource.gallery);
+              if (picked != null) {
+                final bytes = await picked.readAsBytes();
+                setModalState(() {
+                  tempPhotoB64 = base64Encode(bytes);
+                });
+              }
+            } catch (e) {
+              ScaffoldMessenger.of(ctx).showSnackBar(
+                SnackBar(content: Text('تعذر اختيار الصورة: $e')),
+              );
+            }
+          }
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                MediaQuery.of(ctx).viewInsets.bottom + 16,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.person_outline, color: fbBlue),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'معلومات تسجيل بياناتي',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: fbTextDark,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    const Divider(),
+                    const SizedBox(height: 10),
+                    Center(
+                      child: Stack(
+                        children: [
+                          CircleAvatar(
+                            radius: 46,
+                            backgroundColor: const Color(0xFFE7F3FF),
+                            backgroundImage: imageProvider,
+                            child: imageProvider == null
+                                ? const Icon(
+                                    Icons.person,
+                                    size: 44,
+                                    color: fbBlue,
+                                  )
+                                : null,
+                          ),
+                          Positioned(
+                            bottom: 0,
+                            right: 0,
+                            child: InkWell(
+                              onTap: pickImage,
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: const BoxDecoration(
+                                  color: fbBlue,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.camera_alt,
+                                  size: 16,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: firstCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'الاسم الأول',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.badge_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: lastCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'اسم العائلة',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.badge_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: emailCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'البريد الإلكتروني',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.email_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: fbBlue,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      onPressed: () async {
+                        final f = firstCtrl.text.trim();
+                        final l = lastCtrl.text.trim();
+                        final e = emailCtrl.text.trim();
+                        if (f.isEmpty) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            const SnackBar(
+                              content: Text('الرجاء إدخال الاسم الأول'),
+                            ),
+                          );
+                          return;
+                        }
+                        await _saveUserProfile(f, l, e, tempPhotoB64);
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('تم حفظ بيانات الحساب بنجاح'),
+                          ),
+                        );
+                      },
+                      child: const Text('حفظ التعديلات'),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -2384,14 +2781,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                 ),
               ),
             ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 6),
-            child: CircleAvatar(
-              radius: 15,
-              backgroundColor: Color(0xFFE7F3FF),
-              child: Icon(Icons.person, size: 18, color: fbBlue),
-            ),
-          ),
         ],
       ),
     );
@@ -2440,6 +2829,93 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     );
   }
 
+  Widget _buildFacebookWhatIsOnYourMindRow() {
+    ImageProvider? userPhotoProvider;
+    if (_userPhotoBase64 != null) {
+      try {
+        userPhotoProvider = MemoryImage(base64Decode(_userPhotoBase64!));
+      } catch (_) {}
+    }
+
+    return Container(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: _openProfileDialog,
+            child: CircleAvatar(
+              radius: 20,
+              backgroundColor: const Color(0xFFE7F3FF),
+              backgroundImage: userPhotoProvider,
+              child: userPhotoProvider == null
+                  ? const Icon(Icons.person, color: fbBlue, size: 22)
+                  : null,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(24),
+              onTap: _openSurahIndexAndSearch,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: fbBg,
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Text(
+                  'بم تفكر يا $_userFirstName؟',
+                  style: const TextStyle(
+                    color: fbTextDark,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: 'إذاعة القرآن الكريم',
+                icon: const Icon(
+                  Icons.radio_rounded,
+                  color: Color(0xFFE4405F),
+                  size: 22,
+                ),
+                onPressed: _openQuranRadioSheet,
+              ),
+              IconButton(
+                tooltip: 'الأذكار وقصص الأنبياء',
+                icon: const Icon(
+                  Icons.photo_library_rounded,
+                  color: Color(0xFF42B72A),
+                  size: 20,
+                ),
+                onPressed: _openAdhkarPickerSheet,
+              ),
+              IconButton(
+                tooltip: 'عن التطبيق',
+                icon: const Icon(
+                  Icons.info_outline_rounded,
+                  color: fbBlue,
+                  size: 22,
+                ),
+                onPressed: _openAppAboutSheet,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final activePost = (_activePostIndex != null &&
@@ -2468,119 +2944,79 @@ class _QuranFeedPageState extends State<QuranFeedPage>
         ),
         actions: [
           IconButton(
-            tooltip: 'إذاعة القرآن الكريم',
-            icon: const Icon(Icons.radio_rounded, color: fbTextDark),
-            onPressed: _openQuranRadioSheet,
-          ),
-          IconButton(
-            tooltip: 'قصص الأنبياء صوتياً',
-            icon: const Icon(Icons.headphones_rounded, color: fbTextDark),
-            onPressed: _openProphetStoriesSheet,
-          ),
-          IconButton(
-            tooltip: 'الأذكار',
-            icon: const Icon(Icons.add_box_outlined, color: fbTextDark),
-            onPressed: _openAdhkarPickerSheet,
-          ),
-          IconButton(
             tooltip: 'فهرس المصحف والبحث عن السورة',
             icon: const Icon(Icons.search, color: fbTextDark),
             onPressed: _openSurahIndexAndSearch,
           ),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (_userEmail.isNotEmpty)
-                SizedBox(
-                  width: 66,
-                  child: Text(
-                    _userEmail.split('@').first,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
-                      color: fbBlue,
-                      height: 1.0,
-                    ),
-                  ),
+          PopupMenuButton<String>(
+            tooltip: 'الحساب والقارئ',
+            padding: EdgeInsets.zero,
+            icon: const Icon(Icons.menu, color: fbTextDark),
+            onSelected: (value) async {
+              if (value == 'logout') {
+                await _logoutToLoginScreen();
+                return;
+              }
+              if (value == 'profile') {
+                _openProfileDialog();
+                return;
+              }
+              if (value == 'about') {
+                _openAppAboutSheet();
+                return;
+              }
+              if (value.startsWith('reciter:')) {
+                final id = value.replaceFirst('reciter:', '');
+                final r = quranReciters.firstWhere(
+                  (x) => x.id == id,
+                  orElse: () => quranReciters.first,
+                );
+                setState(() => _selectedReciter = r);
+                if (activePost != null && _isAdvancingQueue) {
+                  await _playCurrentQueuedAyah(activePost);
+                }
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem<String>(
+                value: 'profile',
+                child: Row(
+                  children: [
+                    const Icon(Icons.person_outline, size: 18, color: fbBlue),
+                    const SizedBox(width: 8),
+                    Text('بيانات الحساب: $_userFirstName $_userLastName'),
+                  ],
                 ),
-              PopupMenuButton<String>(
-                tooltip: 'الحساب والقارئ',
-                padding: EdgeInsets.zero,
-                icon: const Icon(Icons.menu, color: fbTextDark),
-                onSelected: (value) async {
-                  if (value == 'logout') {
-                    await _logoutToLoginScreen();
-                    return;
-                  }
-                  if (value.startsWith('reciter:')) {
-                    final id = value.replaceFirst('reciter:', '');
-                    final r = quranReciters.firstWhere(
-                      (x) => x.id == id,
-                      orElse: () => quranReciters.first,
-                    );
-                    setState(() => _selectedReciter = r);
-                    if (activePost != null && _isAdvancingQueue) {
-                      await _playCurrentQueuedAyah(activePost);
-                    }
-                  }
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem<String>(
-                    enabled: false,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'معلومات التسجيل',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            color: fbBlue,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _userEmail.isEmpty ? 'غير مسجل' : _userEmail,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: fbTextDark,
-                          ),
-                        ),
-                        Text(
-                          _rememberLogin
-                              ? 'حفظ الدخول: مفعّل'
-                              : 'حفظ الدخول: متوقف',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: fbTextGrey,
-                          ),
-                        ),
-                      ],
+              ),
+              const PopupMenuItem<String>(
+                value: 'about',
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline_rounded, size: 18, color: fbBlue),
+                    SizedBox(width: 8),
+                    Text('عن التطبيق'),
+                  ],
+                ),
+              ),
+              const PopupMenuDivider(),
+              for (final r in quranReciters)
+                PopupMenuItem<String>(
+                  value: 'reciter:${r.id}',
+                  child: Text(r.nameAr),
+                ),
+              const PopupMenuDivider(),
+              const PopupMenuItem<String>(
+                value: 'logout',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout, size: 18, color: Colors.red),
+                    SizedBox(width: 8),
+                    Text(
+                      'تسجيل الخروج',
+                      style: TextStyle(color: Colors.red),
                     ),
-                  ),
-                  const PopupMenuDivider(),
-                  for (final r in quranReciters)
-                    PopupMenuItem<String>(
-                      value: 'reciter:${r.id}',
-                      child: Text(r.nameAr),
-                    ),
-                  const PopupMenuDivider(),
-                  const PopupMenuItem<String>(
-                    value: 'logout',
-                    child: Row(
-                      children: [
-                        Icon(Icons.logout, size: 18, color: Colors.red),
-                        SizedBox(width: 8),
-                        Text(
-                          'تسجيل الخروج',
-                          style: TextStyle(color: Colors.red),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -2698,55 +3134,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
               itemCount: _displayPosts.length + 2,
               itemBuilder: (context, index) {
                 if (index == 0) {
-                  return Container(
-                    color: Colors.white,
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      children: [
-                        const CircleAvatar(
-                          radius: 20,
-                          backgroundColor: Color(0xFFE7F3FF),
-                          child: Icon(Icons.person, color: fbBlue),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(24),
-                            onTap: _openSurahIndexAndSearch,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 11,
-                              ),
-                              decoration: BoxDecoration(
-                                border: Border.all(color: fbDivider),
-                                borderRadius: BorderRadius.circular(24),
-                              ),
-                              child: const Text(
-                                'بم تفكر؟ افتح فهرس السور أو ابحث...',
-                                style: TextStyle(
-                                  color: fbTextDark,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.photo_library_outlined,
-                            color: readCardBorder,
-                          ),
-                          onPressed: _openAdhkarPickerSheet,
-                        ),
-                      ],
-                    ),
-                  );
+                  return _buildFacebookWhatIsOnYourMindRow();
                 }
 
                 if (index == 1) {
