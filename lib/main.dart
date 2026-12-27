@@ -781,7 +781,6 @@ class QuranAyahItem {
   });
 }
 
-/// بوست صفحة مصحف المدينة (تجمع كل آيات الصفحة كما في الفهرس)
 class QuranPost {
   final String id;
   final int surahNumber;
@@ -829,7 +828,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   static const readCardBorder = Color(0xFF2E7D32);
   static const readCardBg = Color(0xFFE8F5E9);
 
-  // ألوان مصحف المدينة المنورة
   static const mushafPaper = Color(0xFFFFFCF2);
   static const mushafGold = Color(0xFFB8963E);
   static const mushafInk = Color(0xFF1A2E22);
@@ -1419,7 +1417,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     );
   }
 
-  /// تجميع صفحات مصحف المدينة (1 إلى 604) كما في الفهرس
   Future<void> _loadQuran() async {
     final rawJson = await rootBundle.loadString('lib/assets/quran_uthmani.json');
     final decoded = json.decode(rawJson);
@@ -1968,83 +1965,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
         child: Row(
           children: [
             Expanded(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: _openProphetStoriesSheet,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0xFF4B6B8A), Color(0xFF283747)],
-                      ),
-                    ),
-                    child: Stack(
-                      children: [
-                        const Positioned(
-                          top: 46,
-                          left: 0,
-                          right: 0,
-                          child: Center(
-                            child: CircleAvatar(
-                              radius: 34,
-                              backgroundColor: Colors.white24,
-                              child: Icon(
-                                Icons.person,
-                                size: 42,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 34,
-                          left: 0,
-                          right: 0,
-                          child: Center(
-                            child: Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: fbBlue,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 2.5,
-                                ),
-                              ),
-                              child: const Icon(
-                                Icons.add,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const Positioned(
-                          bottom: 8,
-                          left: 0,
-                          right: 0,
-                          child: Text(
-                            'إنشاء قصة',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
               child: _StoryAdhkarCard(
                 title: 'أذكار الصباح',
                 subtitle: 'حصن اليوم',
@@ -2061,6 +1981,16 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                 colors: const [Color(0xFF2E7D32), Color(0xFF1B5E20)],
                 icon: Icons.nights_stay_rounded,
                 onTap: () => _openAdhkarStory(_adhkarGroups[1]),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _StoryAdhkarCard(
+                title: 'قصص الأنبياء',
+                subtitle: 'استماع صوتي',
+                colors: const [Color(0xFF6D4C41), Color(0xFF3E2723)],
+                icon: Icons.auto_stories_rounded,
+                onTap: _openProphetStoriesSheet,
               ),
             ),
           ],
