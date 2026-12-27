@@ -9,7 +9,6 @@ import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'adhkar_data.dart';
 import 'data/prophet_stories_audio.dart';
-import 'services/quran_background_audio_handler.dart';
 
 final GlobalKey<NavigatorState> faceQuranNavigatorKey =
     GlobalKey<NavigatorState>();
@@ -43,6 +42,115 @@ Future<void> main() async {
   }
 
   runApp(const FaceQuranApp());
+}
+
+class QuranBackgroundAudioHandler extends BaseAudioHandler with SeekHandler {
+  final AudioPlayer _player = AudioPlayer();
+
+  void Function()? onSkipNextCallback;
+  void Function()? onSkipPreviousCallback;
+  void Function()? onStopCallback;
+  void Function()? onTrackCompletedCallback;
+
+  QuranBackgroundAudioHandler() {
+    _configure();
+    _player.onPlayerComplete.listen((_) {
+      onTrackCompletedCallback?.call();
+    });
+  }
+
+  Future<void> _configure() async {
+    await _player.setAudioContext(
+      AudioContext(
+        android: const AudioContextAndroid(
+          isSpeakerphoneOn: false,
+          stayAwake: true,
+          contentType: AndroidContentType.music,
+          usageType: AndroidUsageType.media,
+          audioFocus: AndroidAudioFocus.gain,
+        ),
+        iOS: AudioContextIOS(
+          category: AVAudioSessionCategory.playback,
+          options: {AVAudioSessionOptions.mixWithOthers},
+        ),
+      ),
+    );
+    await _player.setReleaseMode(ReleaseMode.stop);
+  }
+
+  Future<void> playAyahUrl({
+    required String url,
+    required String title,
+    required String artist,
+  }) async {
+    mediaItem.add(
+      MediaItem(
+        id: url,
+        title: title,
+        artist: artist,
+        album: 'facequran',
+      ),
+    );
+
+    playbackState.add(
+      playbackState.value.copyWith(
+        controls: [
+          MediaControl.skipToPrevious,
+          MediaControl.pause,
+          MediaControl.skipToNext,
+          MediaControl.stop,
+        ],
+        systemActions: const {MediaAction.seek},
+        androidCompactActionIndices: const [0, 1, 2],
+        processingState: AudioProcessingState.loading,
+        playing: true,
+      ),
+    );
+
+    await _configure();
+    await _player.stop();
+    await _player.play(UrlSource(url));
+
+    playbackState.add(
+      playbackState.value.copyWith(
+        processingState: AudioProcessingState.ready,
+        playing: true,
+      ),
+    );
+  }
+
+  @override
+  Future<void> pause() async {
+    await _player.pause();
+    playbackState.add(playbackState.value.copyWith(playing: false));
+  }
+
+  @override
+  Future<void> play() async {
+    await _player.resume();
+    playbackState.add(playbackState.value.copyWith(playing: true));
+  }
+
+  @override
+  Future<void> skipToNext() async => onSkipNextCallback?.call();
+
+  @override
+  Future<void> skipToPrevious() async => onSkipPreviousCallback?.call();
+
+  @override
+  Future<void> stop() async {
+    onStopCallback?.call();
+    await _player.stop();
+    playbackState.add(
+      playbackState.value.copyWith(
+        processingState: AudioProcessingState.idle,
+        playing: false,
+      ),
+    );
+    await super.stop();
+  }
+
+  Future<void> disposeHandler() async => _player.dispose();
 }
 
 class FaceQuranApp extends StatelessWidget {
@@ -360,7 +468,11 @@ class _AdhkarArtPainter extends CustomPainter {
     switch (kind) {
       case AdhkarArtKind.morningSun:
         final horizonY = h * 0.68;
-        canvas.drawLine(Offset(w * 0.16, horizonY), Offset(w * 0.84, horizonY), stroke);
+        canvas.drawLine(
+          Offset(w * 0.16, horizonY),
+          Offset(w * 0.84, horizonY),
+          stroke,
+        );
         canvas.drawArc(
           Rect.fromCircle(center: Offset(w * 0.5, horizonY), radius: w * 0.22),
           math.pi,
@@ -371,8 +483,14 @@ class _AdhkarArtPainter extends CustomPainter {
         for (int i = 0; i < 5; i++) {
           final angle = math.pi + (math.pi / 4) * i;
           canvas.drawLine(
-            Offset(w * 0.5 + math.cos(angle) * w * 0.28, horizonY + math.sin(angle) * w * 0.28),
-            Offset(w * 0.5 + math.cos(angle) * w * 0.38, horizonY + math.sin(angle) * w * 0.38),
+            Offset(
+              w * 0.5 + math.cos(angle) * w * 0.28,
+              horizonY + math.sin(angle) * w * 0.28,
+            ),
+            Offset(
+              w * 0.5 + math.cos(angle) * w * 0.38,
+              horizonY + math.sin(angle) * w * 0.38,
+            ),
             stroke,
           );
         }
@@ -396,7 +514,11 @@ class _AdhkarArtPainter extends CustomPainter {
           ..lineTo(w * 0.74, h * 0.82)
           ..close();
         canvas.drawPath(path, stroke);
-        canvas.drawLine(Offset(w * 0.18, h * 0.82), Offset(w * 0.82, h * 0.82), stroke);
+        canvas.drawLine(
+          Offset(w * 0.18, h * 0.82),
+          Offset(w * 0.82, h * 0.82),
+          stroke,
+        );
         canvas.drawCircle(Offset(w * 0.5, h * 0.56), 3.0, fill);
         break;
       case AdhkarArtKind.mountTrack:
@@ -420,7 +542,11 @@ class _AdhkarArtPainter extends CustomPainter {
           ),
           stroke,
         );
-        canvas.drawLine(Offset(w * 0.48, h * 0.50), Offset(w * 0.84, h * 0.50), stroke);
+        canvas.drawLine(
+          Offset(w * 0.48, h * 0.50),
+          Offset(w * 0.84, h * 0.50),
+          stroke,
+        );
         final arrow = Path()
           ..moveTo(w * 0.73, h * 0.39)
           ..lineTo(w * 0.85, h * 0.50)
@@ -438,7 +564,10 @@ class _AdhkarArtPainter extends CustomPainter {
           ..lineTo(w * 0.18, h * 0.44)
           ..close();
         canvas.drawPath(house, stroke);
-        canvas.drawRect(Rect.fromLTWH(w * 0.43, h * 0.56, w * 0.14, h * 0.26), fill);
+        canvas.drawRect(
+          Rect.fromLTWH(w * 0.43, h * 0.56, w * 0.14, h * 0.26),
+          fill,
+        );
         break;
     }
   }
@@ -479,7 +608,9 @@ String toEnglishNumbers(String input) {
 String _normalizeArabic(String input) {
   var s = toEnglishNumbers(input);
   s = s.replaceAll(
-    RegExp(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E8\u06EA-\u06ED]'),
+    RegExp(
+      r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E8\u06EA-\u06ED]',
+    ),
     '',
   );
   return s
@@ -509,17 +640,61 @@ class QuranReciter {
 }
 
 const List<QuranReciter> quranReciters = [
-  QuranReciter(id: 'alafasy', nameAr: 'مشاري راشد العفاسي', everyAyahFolder: 'Alafasy_128kbps'),
-  QuranReciter(id: 'abdul_basit_murattal', nameAr: 'عبد الباسط عبد الصمد (مرتل)', everyAyahFolder: 'Abdul_Basit_Murattal_192kbps'),
-  QuranReciter(id: 'abdul_basit_mujawwad', nameAr: 'عبد الباسط عبد الصمد (مجود)', everyAyahFolder: 'Abdul_Basit_Mujawwad_128kbps'),
-  QuranReciter(id: 'banna', nameAr: 'محمود علي البنا', everyAyahFolder: 'Mahmoud_Ali_Al_Banna_32kbps'),
-  QuranReciter(id: 'mustafa_ismail', nameAr: 'مصطفى إسماعيل', everyAyahFolder: 'Mustafa_Ismail_48kbps'),
-  QuranReciter(id: 'fares_abbad', nameAr: 'فارس عباد', everyAyahFolder: 'Fares_Abbad_64kbps'),
-  QuranReciter(id: 'ahmed_ajamy', nameAr: 'أحمد العجمي', everyAyahFolder: 'Ahmed_ibn_Ali_al-Ajamy_128kbps'),
-  QuranReciter(id: 'minshawi_murattal', nameAr: 'محمد صديق المنشاوي (مرتل)', everyAyahFolder: 'Minshawy_Murattal_128kbps'),
-  QuranReciter(id: 'minshawi_mujawwad', nameAr: 'محمد صديق المنشاوي (مجود)', everyAyahFolder: 'Minshawy_Mujawwad_192kbps'),
-  QuranReciter(id: 'husary', nameAr: 'محمود خليل الحصري', everyAyahFolder: 'Husary_128kbps'),
-  QuranReciter(id: 'sudais', nameAr: 'عبد الرحمن السديس', everyAyahFolder: 'Abdurrahmaan_As-Sudais_192kbps'),
+  QuranReciter(
+    id: 'alafasy',
+    nameAr: 'مشاري راشد العفاسي',
+    everyAyahFolder: 'Alafasy_128kbps',
+  ),
+  QuranReciter(
+    id: 'abdul_basit_murattal',
+    nameAr: 'عبد الباسط عبد الصمد (مرتل)',
+    everyAyahFolder: 'Abdul_Basit_Murattal_192kbps',
+  ),
+  QuranReciter(
+    id: 'abdul_basit_mujawwad',
+    nameAr: 'عبد الباسط عبد الصمد (مجود)',
+    everyAyahFolder: 'Abdul_Basit_Mujawwad_128kbps',
+  ),
+  QuranReciter(
+    id: 'banna',
+    nameAr: 'محمود علي البنا',
+    everyAyahFolder: 'Mahmoud_Ali_Al_Banna_32kbps',
+  ),
+  QuranReciter(
+    id: 'mustafa_ismail',
+    nameAr: 'مصطفى إسماعيل',
+    everyAyahFolder: 'Mustafa_Ismail_48kbps',
+  ),
+  QuranReciter(
+    id: 'fares_abbad',
+    nameAr: 'فارس عباد',
+    everyAyahFolder: 'Fares_Abbad_64kbps',
+  ),
+  QuranReciter(
+    id: 'ahmed_ajamy',
+    nameAr: 'أحمد العجمي',
+    everyAyahFolder: 'Ahmed_ibn_Ali_al-Ajamy_128kbps',
+  ),
+  QuranReciter(
+    id: 'minshawi_murattal',
+    nameAr: 'محمد صديق المنشاوي (مرتل)',
+    everyAyahFolder: 'Minshawy_Murattal_128kbps',
+  ),
+  QuranReciter(
+    id: 'minshawi_mujawwad',
+    nameAr: 'محمد صديق المنشاوي (مجود)',
+    everyAyahFolder: 'Minshawy_Mujawwad_192kbps',
+  ),
+  QuranReciter(
+    id: 'husary',
+    nameAr: 'محمود خليل الحصري',
+    everyAyahFolder: 'Husary_128kbps',
+  ),
+  QuranReciter(
+    id: 'sudais',
+    nameAr: 'عبد الرحمن السديس',
+    everyAyahFolder: 'Abdurrahmaan_As-Sudais_192kbps',
+  ),
 ];
 
 class QuranAudioController {
@@ -756,11 +931,33 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   }
 
   Future<void> _playProphetStoryAudio(ProphetStoryAudio story) async {
-    if (story.audioUrl.trim().isEmpty) {
+    String url = story.audioUrl.trim();
+    if (url.isEmpty && story.archiveIdentifier.trim().isNotEmpty) {
+      try {
+        final res = await http.get(
+          Uri.parse(
+            'https://archive.org/metadata/${story.archiveIdentifier}/files',
+          ),
+        );
+        if (res.statusCode == 200) {
+          final list = json.decode(res.body)['result'] as List? ?? const [];
+          for (final item in list) {
+            final name = item['name']?.toString() ?? '';
+            if (name.toLowerCase().endsWith('.mp3')) {
+              url =
+                  'https://archive.org/download/${story.archiveIdentifier}/${Uri.encodeComponent(name)}';
+              break;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (url.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('أضف رابط MP3 موثوقاً لحلقة ${story.prophetName}.'),
+          content: Text('تعذر العثور على ملف MP3 لحلقة ${story.prophetName}.'),
         ),
       );
       return;
@@ -777,7 +974,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
 
     try {
       await _audio.playMedia(
-        url: story.audioUrl,
+        url: url,
         title: story.prophetName,
         artist: '${story.narratorName} • ${story.sourceName}',
       );
