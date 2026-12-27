@@ -57,7 +57,7 @@ class QuranBackgroundAudioHandler extends BaseAudioHandler with SeekHandler {
           MediaControl.skipToNext,
           MediaControl.stop,
         ],
-        systemActions: const {MediaAction.seekTo},
+        systemActions: const {MediaAction.seek},
         androidCompactActionIndices: const [0, 1, 2],
         processingState: AudioProcessingState.loading,
         playing: true,
