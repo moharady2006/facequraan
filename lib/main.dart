@@ -941,13 +941,16 @@ class _QuranFeedPageState extends State<QuranFeedPage>
         );
         if (res.statusCode == 200) {
           final list = json.decode(res.body)['result'] as List? ?? const [];
-          for (final item in list) {
-            final name = item['name']?.toString() ?? '';
-            if (name.toLowerCase().endsWith('.mp3')) {
-              url =
-                  'https://archive.org/download/${story.archiveIdentifier}/${Uri.encodeComponent(name)}';
-              break;
-            }
+          final mp3Files = list
+              .map((item) => item['name']?.toString() ?? '')
+              .where((name) => name.toLowerCase().endsWith('.mp3'))
+              .toList();
+
+          if (mp3Files.isNotEmpty) {
+            final safeIndex = story.trackIndex.clamp(0, mp3Files.length - 1);
+            final chosen = mp3Files[safeIndex];
+            url =
+                'https://archive.org/download/${story.archiveIdentifier}/${Uri.encodeComponent(chosen)}';
           }
         }
       } catch (_) {}
