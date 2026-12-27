@@ -6,6 +6,7 @@ class ProphetStoryAudio {
   final String summary;
   final String archiveIdentifier;
   final String audioUrl;
+  final int trackIndex;
 
   const ProphetStoryAudio({
     required this.id,
@@ -15,6 +16,7 @@ class ProphetStoryAudio {
     required this.summary,
     required this.archiveIdentifier,
     required this.audioUrl,
+    this.trackIndex = 0,
   });
 }
 
@@ -27,6 +29,7 @@ const List<ProphetStoryAudio> prophetStoriesAudio = [
     summary: 'بداية الخلق والابتلاء والتوبة والهداية.',
     archiveIdentifier: 'qasas-anbiya',
     audioUrl: '',
+    trackIndex: 0,
   ),
   ProphetStoryAudio(
     id: 'nuh',
@@ -36,6 +39,7 @@ const List<ProphetStoryAudio> prophetStoriesAudio = [
     summary: 'الدعوة الطويلة والصبر وبناء السفينة.',
     archiveIdentifier: 'prophets_stories_Nabel-ElAwadde',
     audioUrl: '',
+    trackIndex: 1,
   ),
   ProphetStoryAudio(
     id: 'ibrahim',
@@ -45,6 +49,7 @@ const List<ProphetStoryAudio> prophetStoriesAudio = [
     summary: 'إمام الحنفاء وبناء الكعبة والابتلاءات الكبرى.',
     archiveIdentifier: 'prophets_stories_Nabel-ElAwadde',
     audioUrl: '',
+    trackIndex: 2,
   ),
   ProphetStoryAudio(
     id: 'yusuf',
@@ -54,6 +59,7 @@ const List<ProphetStoryAudio> prophetStoriesAudio = [
     summary: 'أحسن القصص: الصبر والعفة والتمكين والعفو.',
     archiveIdentifier: 'prophets_stories_Nabel-ElAwadde',
     audioUrl: '',
+    trackIndex: 3,
   ),
   ProphetStoryAudio(
     id: 'musa',
@@ -63,6 +69,7 @@ const List<ProphetStoryAudio> prophetStoriesAudio = [
     summary: 'مواجهة الطغيان والرسالة والنجاة.',
     archiveIdentifier: 'prophets_stories_Nabel-ElAwadde',
     audioUrl: '',
+    trackIndex: 4,
   ),
   ProphetStoryAudio(
     id: 'muhammad',
@@ -72,5 +79,6 @@ const List<ProphetStoryAudio> prophetStoriesAudio = [
     summary: 'خاتم الأنبياء والمرسلين ورحمة للعالمين.',
     archiveIdentifier: 'prophets_stories_Nabel-ElAwadde',
     audioUrl: '',
+    trackIndex: 5,
   ),
 ];
