@@ -826,7 +826,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   int _selectedTopTab = 0;
   bool _showReminderBanner = true;
   bool _showSearchBar = false;
-  bool _showSurahIndexSheet = false;
+  bool _isIndexSheetOpen = false;
 
   String? _activePostId;
   int? _activePostIndex;
@@ -1448,18 +1448,35 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   }
 
   void _openSurahIndexAndSearch() {
+    if (_isIndexSheetOpen || !mounted) return;
     setState(() {
       _showSearchBar = true;
-      _showSurahIndexSheet = true;
+      _isIndexSheetOpen = true;
     });
-    _showQuranIndexModal();
+
+    showModalBottomSheet<int?>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (_) => _QuranIndexSheet(
+        surahIndex: _surahIndex,
+        allPosts: _allPosts,
+        selectedSurahNumber: _pinnedStartSurahNumber,
+      ),
+    ).then((selectedSurah) {
+      if (!mounted) return;
+      setState(() => _isIndexSheetOpen = false);
+      if (selectedSurah != null) {
+        _selectSurahFromIndex(selectedSurah == -1 ? null : selectedSurah);
+      }
+    });
   }
 
   void _selectSurahFromIndex(int? surahNumber) {
-    setState(() {
-      _pinnedStartSurahNumber = surahNumber;
-      _showSurahIndexSheet = false;
-    });
+    setState(() => _pinnedStartSurahNumber = surahNumber);
     _applyFeedOrderAndSearch();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_feedScrollController.hasClients) return;
@@ -1480,144 +1497,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       duration: const Duration(milliseconds: 350),
       curve: Curves.easeOut,
     );
-  }
-
-  void _showQuranIndexModal() {
-    final searchCtrl = TextEditingController();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) {
-          final raw = searchCtrl.text.trim();
-          final norm = _normalizeArabic(raw);
-          final numQ = toEnglishNumbers(raw);
-
-          final items = _surahIndex.where((entry) {
-            if (raw.isEmpty) return true;
-            return _normalizeArabic(entry.value).contains(norm) ||
-                entry.key.toString() == numQ;
-          }).toList();
-
-          return Directionality(
-            textDirection: TextDirection.rtl,
-            child: SafeArea(
-              child: SizedBox(
-                height: MediaQuery.of(ctx).size.height * 0.78,
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.menu_book_rounded, color: fbBlue),
-                          const SizedBox(width: 8),
-                          const Expanded(
-                            child: Text(
-                              'فهرس المصحف (114 سورة)',
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: fbTextDark,
-                              ),
-                            ),
-                          ),
-                          if (_pinnedStartSurahNumber != null)
-                            TextButton(
-                              onPressed: () {
-                                Navigator.pop(ctx);
-                                _selectSurahFromIndex(null);
-                              },
-                              child: const Text('الترتيب الأصلي'),
-                            ),
-                          IconButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            icon: const Icon(Icons.close),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: TextField(
-                        controller: searchCtrl,
-                        autofocus: true,
-                        onChanged: (_) => setModalState(() {}),
-                        decoration: InputDecoration(
-                          hintText: 'ابحث باسم السورة أو رقمها...',
-                          prefixIcon: const Icon(Icons.search),
-                          filled: true,
-                          fillColor: fbBg,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Divider(height: 1, color: fbDivider),
-                    Expanded(
-                      child: ListView.separated(
-                        itemCount: items.length,
-                        separatorBuilder: (_, __) =>
-                            const Divider(height: 1, color: fbDivider),
-                        itemBuilder: (_, i) {
-                          final entry = items[i];
-                          final firstPost = _allPosts.firstWhere(
-                            (p) => p.surahNumber == entry.key,
-                            orElse: () => _allPosts.first,
-                          );
-                          final selected = _pinnedStartSurahNumber == entry.key;
-                          return ListTile(
-                            selected: selected,
-                            selectedTileColor: const Color(0xFFE7F3FF),
-                            leading: CircleAvatar(
-                              backgroundColor: selected
-                                  ? fbBlue
-                                  : const Color(0xFFE8F5E9),
-                              child: Text(
-                                '${entry.key}',
-                                style: TextStyle(
-                                  color: selected ? Colors.white : readCardBorder,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            title: Text(
-                              entry.value,
-                              style: const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            subtitle: Text(
-                              '${firstPost.revelationType} • تبدأ من صفحة ${firstPost.pageNumber} • الجزء ${firstPost.juzNumber}',
-                            ),
-                            trailing: const Icon(
-                              Icons.north_west_rounded,
-                              color: fbBlue,
-                            ),
-                            onTap: () {
-                              Navigator.pop(ctx);
-                              _selectSurahFromIndex(entry.key);
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    ).whenComplete(() {
-      searchCtrl.dispose();
-      if (mounted) setState(() => _showSurahIndexSheet = false);
-    });
   }
 
   Future<void> _stopAudio() async {
@@ -2301,6 +2180,169 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _QuranIndexSheet extends StatefulWidget {
+  final List<MapEntry<int, String>> surahIndex;
+  final List<QuranPost> allPosts;
+  final int? selectedSurahNumber;
+
+  const _QuranIndexSheet({
+    required this.surahIndex,
+    required this.allPosts,
+    required this.selectedSurahNumber,
+  });
+
+  @override
+  State<_QuranIndexSheet> createState() => _QuranIndexSheetState();
+}
+
+class _QuranIndexSheetState extends State<_QuranIndexSheet> {
+  static const fbBlue = Color(0xFF1877F2);
+  static const fbBg = Color(0xFFF0F2F5);
+  static const fbTextDark = Color(0xFF050505);
+  static const fbDivider = Color(0xFFCED0D4);
+  static const readCardBorder = Color(0xFF2E7D32);
+
+  late final TextEditingController _searchCtrl;
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchCtrl = TextEditingController();
+    _focusNode = FocusNode();
+  }
+
+  @override
+  void dispose() {
+    _focusNode.unfocus();
+    _focusNode.dispose();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _closeWithResult(int? value) {
+    _focusNode.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final raw = _searchCtrl.text.trim();
+    final norm = _normalizeArabic(raw);
+    final numQ = toEnglishNumbers(raw);
+
+    final items = widget.surahIndex.where((entry) {
+      if (raw.isEmpty) return true;
+      return _normalizeArabic(entry.value).contains(norm) ||
+          entry.key.toString() == numQ;
+    }).toList();
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.78,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                child: Row(
+                  children: [
+                    const Icon(Icons.menu_book_rounded, color: fbBlue),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'فهرس المصحف (114 سورة)',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: fbTextDark,
+                        ),
+                      ),
+                    ),
+                    if (widget.selectedSurahNumber != null)
+                      TextButton(
+                        onPressed: () => _closeWithResult(-1),
+                        child: const Text('الترتيب الأصلي'),
+                      ),
+                    IconButton(
+                      onPressed: () => _closeWithResult(null),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: TextField(
+                  controller: _searchCtrl,
+                  focusNode: _focusNode,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'ابحث باسم السورة أو رقمها...',
+                    prefixIcon: const Icon(Icons.search),
+                    filled: true,
+                    fillColor: fbBg,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Divider(height: 1, color: fbDivider),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) =>
+                      const Divider(height: 1, color: fbDivider),
+                  itemBuilder: (_, i) {
+                    final entry = items[i];
+                    final firstPost = widget.allPosts.firstWhere(
+                      (p) => p.surahNumber == entry.key,
+                      orElse: () => widget.allPosts.first,
+                    );
+                    final selected = widget.selectedSurahNumber == entry.key;
+                    return ListTile(
+                      selected: selected,
+                      selectedTileColor: const Color(0xFFE7F3FF),
+                      leading: CircleAvatar(
+                        backgroundColor:
+                            selected ? fbBlue : const Color(0xFFE8F5E9),
+                        child: Text(
+                          '${entry.key}',
+                          style: TextStyle(
+                            color: selected ? Colors.white : readCardBorder,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      title: Text(
+                        entry.value,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Text(
+                        '${firstPost.revelationType} • تبدأ من صفحة ${firstPost.pageNumber} • الجزء ${firstPost.juzNumber}',
+                      ),
+                      trailing: const Icon(
+                        Icons.north_west_rounded,
+                        color: fbBlue,
+                      ),
+                      onTap: () => _closeWithResult(entry.key),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
