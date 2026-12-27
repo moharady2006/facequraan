@@ -7,9 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'adhkar_data.dart';
-import 'data/prophet_stories_audio.dart';
-import 'services/quran_background_audio_handler.dart';
 
 final GlobalKey<NavigatorState> faceQuranNavigatorKey =
     GlobalKey<NavigatorState>();
@@ -44,6 +41,270 @@ Future<void> main() async {
 
   runApp(const FaceQuranApp());
 }
+
+class QuranBackgroundAudioHandler extends BaseAudioHandler with SeekHandler {
+  final AudioPlayer _player = AudioPlayer();
+
+  void Function()? onSkipNextCallback;
+  void Function()? onSkipPreviousCallback;
+  void Function()? onStopCallback;
+  void Function()? onTrackCompletedCallback;
+
+  QuranBackgroundAudioHandler() {
+    _configure();
+    _player.onPlayerComplete.listen((_) {
+      onTrackCompletedCallback?.call();
+    });
+  }
+
+  Future<void> _configure() async {
+    await _player.setAudioContext(
+      AudioContext(
+        android: const AudioContextAndroid(
+          isSpeakerphoneOn: false,
+          stayAwake: true,
+          contentType: AndroidContentType.music,
+          usageType: AndroidUsageType.media,
+          audioFocus: AndroidAudioFocus.gain,
+        ),
+        iOS: AudioContextIOS(
+          category: AVAudioSessionCategory.playback,
+          options: {AVAudioSessionOptions.mixWithOthers},
+        ),
+      ),
+    );
+    await _player.setReleaseMode(ReleaseMode.stop);
+  }
+
+  Future<void> playAyahUrl({
+    required String url,
+    required String title,
+    required String artist,
+  }) async {
+    mediaItem.add(
+      MediaItem(
+        id: url,
+        title: title,
+        artist: artist,
+        album: 'facequran',
+      ),
+    );
+
+    playbackState.add(
+      playbackState.value.copyWith(
+        controls: [
+          MediaControl.skipToPrevious,
+          MediaControl.pause,
+          MediaControl.skipToNext,
+          MediaControl.stop,
+        ],
+        systemActions: const {MediaAction.seek},
+        androidCompactActionIndices: const [0, 1, 2],
+        processingState: AudioProcessingState.loading,
+        playing: true,
+      ),
+    );
+
+    await _configure();
+    await _player.stop();
+    await _player.play(UrlSource(url));
+
+    playbackState.add(
+      playbackState.value.copyWith(
+        processingState: AudioProcessingState.ready,
+        playing: true,
+      ),
+    );
+  }
+
+  @override
+  Future<void> pause() async {
+    await _player.pause();
+    playbackState.add(playbackState.value.copyWith(playing: false));
+  }
+
+  @override
+  Future<void> play() async {
+    await _player.resume();
+    playbackState.add(playbackState.value.copyWith(playing: true));
+  }
+
+  @override
+  Future<void> skipToNext() async => onSkipNextCallback?.call();
+
+  @override
+  Future<void> skipToPrevious() async => onSkipPreviousCallback?.call();
+
+  @override
+  Future<void> stop() async {
+    onStopCallback?.call();
+    await _player.stop();
+    playbackState.add(
+      playbackState.value.copyWith(
+        processingState: AudioProcessingState.idle,
+        playing: false,
+      ),
+    );
+    await super.stop();
+  }
+
+  Future<void> disposeHandler() async => _player.dispose();
+}
+
+class DhikrItem {
+  final String title;
+  final String text;
+  final String countLabel;
+  final int targetCount;
+
+  const DhikrItem({
+    required this.title,
+    required this.text,
+    required this.countLabel,
+    required this.targetCount,
+  });
+}
+
+const List<DhikrItem> morningAdhkar = [
+  DhikrItem(
+    title: 'سيد الاستغفار',
+    text: 'اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك، وأنا على عهدك ووعدك ما استطعت، أعوذ بك من شر ما صنعت، أبوء لك بنعمتك علي، وأبوء بذنبي فاغفر لي فإنه لا يغفر الذنوب إلا أنت.',
+    countLabel: 'مرة واحدة',
+    targetCount: 1,
+  ),
+  DhikrItem(
+    title: 'الرضى بالله',
+    text: 'رضيت بالله رباً، وبالإسلام ديناً، وبمحمد ﷺ نبياً.',
+    countLabel: '3 مرات',
+    targetCount: 3,
+  ),
+];
+
+const List<DhikrItem> eveningAdhkar = [
+  DhikrItem(
+    title: 'أمسينا وأمسى الملك لله',
+    text: 'أمسينا وأمسى الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير.',
+    countLabel: 'مرة واحدة',
+    targetCount: 1,
+  ),
+  DhikrItem(
+    title: 'التعوذ بكلمات الله',
+    text: 'أعوذ بكلمات الله التامات من شر ما خلق.',
+    countLabel: '3 مرات',
+    targetCount: 3,
+  ),
+];
+
+const List<DhikrItem> prayerAdhkar = [
+  DhikrItem(
+    title: 'الاستغفار والسلام',
+    text: 'أستغفر الله، أستغفر الله، أستغفر الله. اللهم أنت السلام ومنك السلام، تباركت يا ذا الجلال والإكرام.',
+    countLabel: 'مرة واحدة',
+    targetCount: 1,
+  ),
+  DhikrItem(
+    title: 'التسبيح والتحميد والتكبير',
+    text: 'سبحان الله، والحمد لله، والله أكبر.',
+    countLabel: '33 مرة لكل منها',
+    targetCount: 33,
+  ),
+];
+
+const List<DhikrItem> rideAdhkar = [
+  DhikrItem(
+    title: 'دعاء الركوب',
+    text: 'بسم الله، الحمد لله، سبحان الذي سخر لنا هذا وما كنا له مقرنين، وإنا إلى ربنا لمنقلبون. الحمد لله، الحمد لله، الحمد لله، والله أكبر، والله أكبر، والله أكبر.',
+    countLabel: 'مرة واحدة',
+    targetCount: 1,
+  ),
+];
+
+const List<DhikrItem> leaveHomeAdhkar = [
+  DhikrItem(
+    title: 'دعاء الخروج من المنزل',
+    text: 'بسم الله، توكلت على الله، ولا حول ولا قوة إلا بالله.',
+    countLabel: 'مرة واحدة',
+    targetCount: 1,
+  ),
+];
+
+const List<DhikrItem> enterHomeAdhkar = [
+  DhikrItem(
+    title: 'دعاء دخول المنزل',
+    text: 'بسم الله ولجنا، وبسم الله خرجنا، وعلى ربنا توكلنا.',
+    countLabel: 'مرة واحدة',
+    targetCount: 1,
+  ),
+];
+
+class ProphetStoryAudio {
+  final String id;
+  final String prophetName;
+  final String narratorName;
+  final String sourceName;
+  final String summary;
+  final String audioUrl;
+
+  const ProphetStoryAudio({
+    required this.id,
+    required this.prophetName,
+    required this.narratorName,
+    required this.sourceName,
+    required this.summary,
+    required this.audioUrl,
+  });
+}
+
+const List<ProphetStoryAudio> prophetStoriesAudio = [
+  ProphetStoryAudio(
+    id: 'adam',
+    prophetName: 'قصة آدم عليه السلام',
+    narratorName: 'سلسلة قصص الأنبياء',
+    sourceName: 'مصدر صوتي موثوق',
+    summary: 'بداية الخلق والابتلاء والتوبة والهداية.',
+    audioUrl: '',
+  ),
+  ProphetStoryAudio(
+    id: 'nuh',
+    prophetName: 'قصة نوح عليه السلام',
+    narratorName: 'سلسلة قصص الأنبياء',
+    sourceName: 'مصدر صوتي موثوق',
+    summary: 'الدعوة الطويلة والصبر وبناء السفينة.',
+    audioUrl: '',
+  ),
+  ProphetStoryAudio(
+    id: 'ibrahim',
+    prophetName: 'قصة إبراهيم عليه السلام',
+    narratorName: 'سلسلة قصص الأنبياء',
+    sourceName: 'مصدر صوتي موثوق',
+    summary: 'إمام الحنفاء وبناء الكعبة والابتلاءات الكبرى.',
+    audioUrl: '',
+  ),
+  ProphetStoryAudio(
+    id: 'yusuf',
+    prophetName: 'قصة يوسف عليه السلام',
+    narratorName: 'سلسلة قصص الأنبياء',
+    sourceName: 'مصدر صوتي موثوق',
+    summary: 'أحسن القصص: الصبر والعفة والتمكين والعفو.',
+    audioUrl: '',
+  ),
+  ProphetStoryAudio(
+    id: 'musa',
+    prophetName: 'قصة موسى عليه السلام',
+    narratorName: 'سلسلة قصص الأنبياء',
+    sourceName: 'مصدر صوتي موثوق',
+    summary: 'مواجهة الطغيان والرسالة والنجاة.',
+    audioUrl: '',
+  ),
+  ProphetStoryAudio(
+    id: 'muhammad',
+    prophetName: 'سيرة النبي محمد ﷺ',
+    narratorName: 'سلسلة السيرة النبوية',
+    sourceName: 'مصدر صوتي موثوق',
+    summary: 'خاتم الأنبياء والمرسلين ورحمة للعالمين.',
+    audioUrl: '',
+  ),
+];
 
 class FaceQuranApp extends StatelessWidget {
   const FaceQuranApp({super.key});
