@@ -868,6 +868,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   final ScrollController _feedScrollController = ScrollController();
   final QuranAudioController _audio = QuranAudioController();
   final TextEditingController _wordSearchCtrl = TextEditingController();
+  final Map<String, GlobalKey> _postCardKeys = {};
 
   List<QuranPost> _allPosts = [];
   List<QuranPost> _displayPosts = [];
@@ -886,6 +887,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   bool _showReminderBanner = true;
   bool _showSearchBar = false;
   bool _isIndexSheetOpen = false;
+  bool _autoFollowPages = true;
 
   String _userEmail = '';
   String _userFirstName = 'محمد';
@@ -952,6 +954,10 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       artKind: AdhkarArtKind.enterHome,
     ),
   ];
+
+  GlobalKey _keyForPost(String postId) {
+    return _postCardKeys.putIfAbsent(postId, () => GlobalKey());
+  }
 
   @override
   void initState() {
@@ -2385,12 +2391,40 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   void _scrollToNextUnreadPost() {
     final idx = _displayPosts.indexWhere((p) => !_readPostIds.contains(p.id));
     final target = idx >= 0 ? idx : 0;
-    if (!_feedScrollController.hasClients) return;
-    _feedScrollController.animateTo(
-      (target * 520).toDouble(),
-      duration: const Duration(milliseconds: 350),
-      curve: Curves.easeOut,
-    );
+    _scrollToPostIndex(target);
+  }
+
+  void _scrollToPostIndex(int index) {
+    if (!_autoFollowPages || !mounted) return;
+    if (index < 0 || index >= _displayPosts.length) return;
+
+    final post = _displayPosts[index];
+    final key = _postCardKeys[post.id];
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ctx = key?.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeInOutCubic,
+          alignment: 0.04,
+        );
+        return;
+      }
+      if (_feedScrollController.hasClients) {
+        final target = ((index + 2) * 560.0).clamp(
+          0.0,
+          _feedScrollController.position.maxScrollExtent,
+        );
+        _feedScrollController.animateTo(
+          target,
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeInOutCubic,
+        );
+      }
+    });
   }
 
   Future<void> _stopAudio() async {
@@ -2423,6 +2457,8 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       _activeAyahNumber = post.ayahs.first.numberInSurah;
       _isAudioLoading = true;
     });
+
+    _scrollToPostIndex(targetIndex);
     await _playCurrentQueuedAyah(post);
   }
 
@@ -2494,8 +2530,9 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       return;
     }
 
-    if (_activePostIndex! + 1 < _displayPosts.length) {
-      await _jumpToPostIndex(_activePostIndex! + 1);
+    final nextPostIndex = _activePostIndex! + 1;
+    if (nextPostIndex < _displayPosts.length) {
+      await _jumpToPostIndex(nextPostIndex);
     } else {
       await _stopAudio();
     }
@@ -3116,6 +3153,23 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                   ),
                   if (_activePostId != null) ...[
                     IconButton(
+                      tooltip: _autoFollowPages
+                          ? 'إيقاف تتبع الصفحات تلقائياً'
+                          : 'تفعيل تتبع الصفحات تلقائياً',
+                      onPressed: () {
+                        setState(() => _autoFollowPages = !_autoFollowPages);
+                        if (_autoFollowPages && _activePostIndex != null) {
+                          _scrollToPostIndex(_activePostIndex!);
+                        }
+                      },
+                      icon: Icon(
+                        _autoFollowPages
+                            ? Icons.sync_rounded
+                            : Icons.sync_disabled_rounded,
+                        color: _autoFollowPages ? fbBlue : fbTextGrey,
+                      ),
+                    ),
+                    IconButton(
                       onPressed: _playPreviousPost,
                       icon: const Icon(Icons.skip_previous),
                     ),
@@ -3159,6 +3213,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                 }
 
                 return AnimatedContainer(
+                  key: _keyForPost(post.id),
                   duration: const Duration(milliseconds: 220),
                   margin: const EdgeInsets.only(bottom: 10),
                   color: isRead ? readCardBg : Colors.white,
