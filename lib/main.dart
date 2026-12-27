@@ -287,9 +287,9 @@ class _FacebookLoginScreenState extends State<FacebookLoginScreen> {
     setState(() => _busy = true);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kRememberLogin, _rememberMe);
+    await prefs.setString('user_email', email);
     if (_rememberMe) {
       await prefs.setString(_kSavedEmail, email);
-      await prefs.setString('user_email', email);
     } else {
       await prefs.remove(_kSavedEmail);
     }
@@ -828,6 +828,9 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   bool _showSearchBar = false;
   bool _isIndexSheetOpen = false;
 
+  String _userEmail = '';
+  bool _rememberLogin = true;
+
   String? _activePostId;
   int? _activePostIndex;
   int _queueIndexInPost = 0;
@@ -904,7 +907,35 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     });
 
     _initAdhkarCounters();
+    _loadUserSession();
     _loadQuran();
+  }
+
+  Future<void> _loadUserSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _rememberLogin = prefs.getBool('auth_remember_login_v1') ?? true;
+      _userEmail = prefs.getString('user_email') ??
+          prefs.getString('auth_saved_email_v1') ??
+          '';
+    });
+  }
+
+  Future<void> _logoutToLoginScreen() async {
+    await _stopAudio();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('auth_session_active_v1', false);
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (_) => const Directionality(
+          textDirection: TextDirection.rtl,
+          child: AuthEntryGate(),
+        ),
+      ),
+      (_) => false,
+    );
   }
 
   void _initAdhkarCounters() {
@@ -1884,18 +1915,102 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             icon: const Icon(Icons.search, color: fbTextDark),
             onPressed: _openSurahIndexAndSearch,
           ),
-          PopupMenuButton<QuranReciter>(
-            tooltip: 'اختيار القارئ',
-            icon: const Icon(Icons.menu, color: fbTextDark),
-            onSelected: (r) async {
-              setState(() => _selectedReciter = r);
-              if (activePost != null && _isAdvancingQueue) {
-                await _playCurrentQueuedAyah(activePost);
-              }
-            },
-            itemBuilder: (_) => quranReciters
-                .map((r) => PopupMenuItem(value: r, child: Text(r.nameAr)))
-                .toList(),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (_userEmail.isNotEmpty)
+                SizedBox(
+                  width: 66,
+                  child: Text(
+                    _userEmail.split('@').first,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: fbBlue,
+                      height: 1.0,
+                    ),
+                  ),
+                ),
+              PopupMenuButton<String>(
+                tooltip: 'الحساب والقارئ',
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.menu, color: fbTextDark),
+                onSelected: (value) async {
+                  if (value == 'logout') {
+                    await _logoutToLoginScreen();
+                    return;
+                  }
+                  if (value.startsWith('reciter:')) {
+                    final id = value.replaceFirst('reciter:', '');
+                    final r = quranReciters.firstWhere(
+                      (x) => x.id == id,
+                      orElse: () => quranReciters.first,
+                    );
+                    setState(() => _selectedReciter = r);
+                    if (activePost != null && _isAdvancingQueue) {
+                      await _playCurrentQueuedAyah(activePost);
+                    }
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem<String>(
+                    enabled: false,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'معلومات التسجيل',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: fbBlue,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _userEmail.isEmpty ? 'غير مسجل' : _userEmail,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: fbTextDark,
+                          ),
+                        ),
+                        Text(
+                          _rememberLogin
+                              ? 'حفظ الدخول: مفعّل'
+                              : 'حفظ الدخول: متوقف',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: fbTextGrey,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuDivider(),
+                  for (final r in quranReciters)
+                    PopupMenuItem<String>(
+                      value: 'reciter:${r.id}',
+                      child: Text(r.nameAr),
+                    ),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem<String>(
+                    value: 'logout',
+                    child: Row(
+                      children: [
+                        Icon(Icons.logout, size: 18, color: Colors.red),
+                        SizedBox(width: 8),
+                        Text(
+                          'تسجيل الخروج',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ],
       ),
