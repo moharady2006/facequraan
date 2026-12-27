@@ -89,7 +89,7 @@ class QuranBackgroundAudioHandler extends BaseAudioHandler with SeekHandler {
         id: url,
         title: title,
         artist: artist,
-        album: 'facequran',
+        album: 'Facequran',
       ),
     );
 
@@ -183,21 +183,49 @@ class SplashWelcomeScreen extends StatefulWidget {
   State<SplashWelcomeScreen> createState() => _SplashWelcomeScreenState();
 }
 
-class _SplashWelcomeScreenState extends State<SplashWelcomeScreen> {
+class _SplashWelcomeScreenState extends State<SplashWelcomeScreen>
+    with SingleTickerProviderStateMixin {
   static const fbBlue = Color(0xFF1877F2);
   Timer? _timer;
+  late final AnimationController _fadeCtrl;
+  late final Animation<double> _fadeAnim;
+  bool _isNavigating = false;
 
   @override
   void initState() {
     super.initState();
+    _fadeCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    );
+    _fadeAnim = CurvedAnimation(
+      parent: _fadeCtrl,
+      curve: Curves.easeInOut,
+    );
+    _fadeCtrl.value = 1.0;
+
     _timer = Timer(const Duration(seconds: 5), () {
-      if (!mounted) return;
+      if (!mounted || _isNavigating) return;
+      _isNavigating = true;
+
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => const Directionality(
+        PageRouteBuilder(
+          transitionDuration: const Duration(milliseconds: 650),
+          reverseTransitionDuration: const Duration(milliseconds: 450),
+          pageBuilder: (_, __, ___) => const Directionality(
             textDirection: TextDirection.rtl,
             child: QuranFeedPage(),
           ),
+          transitionsBuilder: (_, animation, __, child) {
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeInOut,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: child,
+            );
+          },
         ),
       );
     });
@@ -206,6 +234,7 @@ class _SplashWelcomeScreenState extends State<SplashWelcomeScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _fadeCtrl.dispose();
     super.dispose();
   }
 
@@ -214,50 +243,53 @@ class _SplashWelcomeScreenState extends State<SplashWelcomeScreen> {
     return Scaffold(
       backgroundColor: fbBlue,
       body: SafeArea(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 96,
-                height: 96,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(26),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x33000000),
-                      blurRadius: 18,
-                      offset: Offset(0, 8),
-                    ),
-                  ],
+        child: FadeTransition(
+          opacity: _fadeAnim,
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(26),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x33000000),
+                        blurRadius: 18,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.menu_book_rounded,
+                    color: fbBlue,
+                    size: 52,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.menu_book_rounded,
-                  color: fbBlue,
-                  size: 52,
+                const SizedBox(height: 22),
+                const Text(
+                  'Facequran',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 38,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.4,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 22),
-              const Text(
-                'Facequran',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 38,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.4,
+                const SizedBox(height: 10),
+                const Text(
+                  'يرحب بك',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'يرحب بك',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1431,7 +1463,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       final res = await http
           .get(
             Uri.parse('https://www.mp3quran.net/api/v3/radios?language=ar'),
-            headers: const {'User-Agent': 'facequran/1.0'},
+            headers: const {'User-Agent': 'Facequran/1.0'},
           )
           .timeout(const Duration(seconds: 10));
 
@@ -1620,7 +1652,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
           final res = await http
               .get(
                 Uri.parse('https://archive.org/metadata/$id/files'),
-                headers: const {'User-Agent': 'facequran/1.0'},
+                headers: const {'User-Agent': 'Facequran/1.0'},
               )
               .timeout(const Duration(seconds: 12));
 
