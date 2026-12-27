@@ -1,19 +1,14 @@
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'package:audio_service/audio_service.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:image_picker/image_picker.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'adhkar_data.dart';
-import 'about_app_page.dart';
 import 'data/prophet_stories_audio.dart';
-import 'services/daily_quran_notification_service.dart';
 import 'services/quran_background_audio_handler.dart';
 
 final GlobalKey<NavigatorState> faceQuranNavigatorKey =
@@ -40,31 +35,12 @@ Future<void> main() async {
         androidNotificationChannelId: 'com.facequran.audio.channel',
         androidNotificationChannelName: 'تلاوة القرآن الكريم',
         androidNotificationOngoing: true,
-        androidStopForegroundOnPause: false,
+        androidStopForegroundOnPause: true,
       ),
     );
   } catch (_) {
     quranAudioHandler = null;
   }
-
-  await DailyQuranNotificationService.instance.init(
-    onNotificationTap: (response) {
-      if (response.payload == 'daily_5_ayahs') {
-        QuranFeedPage.requestOpenNextUnreadPost();
-      }
-    },
-  );
-
-  final launchPayload =
-      await DailyQuranNotificationService.instance.getLaunchPayload();
-  if (launchPayload == 'daily_5_ayahs') {
-    QuranFeedPage.requestOpenNextUnreadPost();
-  }
-
-  await DailyQuranNotificationService.instance.scheduleDailyFiveAyahReminder(
-    hour: 9,
-    minute: 0,
-  );
 
   runApp(const FaceQuranApp());
 }
