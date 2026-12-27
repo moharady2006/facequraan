@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'adhkar_data.dart';
 import 'about_app_page.dart';
+import 'data/prophet_stories_audio.dart';
 import 'services/daily_quran_notification_service.dart';
 import 'services/quran_background_audio_handler.dart';
 
@@ -383,11 +384,7 @@ class _AdhkarArtPainter extends CustomPainter {
     switch (kind) {
       case AdhkarArtKind.morningSun:
         final horizonY = h * 0.68;
-        canvas.drawLine(
-          Offset(w * 0.16, horizonY),
-          Offset(w * 0.84, horizonY),
-          stroke,
-        );
+        canvas.drawLine(Offset(w * 0.16, horizonY), Offset(w * 0.84, horizonY), stroke);
         canvas.drawArc(
           Rect.fromCircle(center: Offset(w * 0.5, horizonY), radius: w * 0.22),
           math.pi,
@@ -397,34 +394,24 @@ class _AdhkarArtPainter extends CustomPainter {
         );
         for (int i = 0; i < 5; i++) {
           final angle = math.pi + (math.pi / 4) * i;
-          final innerR = w * 0.28;
-          final outerR = w * 0.38;
           canvas.drawLine(
-            Offset(
-              w * 0.5 + math.cos(angle) * innerR,
-              horizonY + math.sin(angle) * innerR,
-            ),
-            Offset(
-              w * 0.5 + math.cos(angle) * outerR,
-              horizonY + math.sin(angle) * outerR,
-            ),
+            Offset(w * 0.5 + math.cos(angle) * w * 0.28, horizonY + math.sin(angle) * w * 0.28),
+            Offset(w * 0.5 + math.cos(angle) * w * 0.38, horizonY + math.sin(angle) * w * 0.38),
             stroke,
           );
         }
         break;
-
       case AdhkarArtKind.eveningMoon:
-        final moonRect = Rect.fromLTWH(w * 0.24, h * 0.22, w * 0.44, h * 0.44);
-        canvas.drawArc(moonRect, 0.55, math.pi * 1.45, true, fill);
-        canvas.drawCircle(
-          Offset(w * 0.56, h * 0.37),
-          w * 0.15,
-          Paint()..color = color.withValues(alpha: 0.10),
+        canvas.drawArc(
+          Rect.fromLTWH(w * 0.24, h * 0.22, w * 0.44, h * 0.44),
+          0.55,
+          math.pi * 1.45,
+          true,
+          fill,
         );
         canvas.drawCircle(Offset(w * 0.74, h * 0.28), 2.2, fill);
         canvas.drawCircle(Offset(w * 0.79, h * 0.52), 1.7, fill);
         break;
-
       case AdhkarArtKind.prayerMihrab:
         final path = Path()
           ..moveTo(w * 0.26, h * 0.82)
@@ -433,28 +420,15 @@ class _AdhkarArtPainter extends CustomPainter {
           ..lineTo(w * 0.74, h * 0.82)
           ..close();
         canvas.drawPath(path, stroke);
-        canvas.drawLine(
-          Offset(w * 0.18, h * 0.82),
-          Offset(w * 0.82, h * 0.82),
-          stroke,
-        );
+        canvas.drawLine(Offset(w * 0.18, h * 0.82), Offset(w * 0.82, h * 0.82), stroke);
         canvas.drawCircle(Offset(w * 0.5, h * 0.56), 3.0, fill);
         break;
-
       case AdhkarArtKind.mountTrack:
         final road = Path()
           ..moveTo(w * 0.16, h * 0.74)
-          ..cubicTo(
-            w * 0.36,
-            h * 0.74,
-            w * 0.42,
-            h * 0.36,
-            w * 0.66,
-            h * 0.36,
-          )
+          ..cubicTo(w * 0.36, h * 0.74, w * 0.42, h * 0.36, w * 0.66, h * 0.36)
           ..lineTo(w * 0.80, h * 0.36);
         canvas.drawPath(road, stroke);
-        // رأس سهم يمثل الاتجاه والحركة
         final arrow = Path()
           ..moveTo(w * 0.70, h * 0.26)
           ..lineTo(w * 0.83, h * 0.36)
@@ -462,25 +436,21 @@ class _AdhkarArtPainter extends CustomPainter {
         canvas.drawPath(arrow, stroke);
         canvas.drawCircle(Offset(w * 0.22, h * 0.74), 4.0, fill);
         break;
-
       case AdhkarArtKind.exitDoor:
-        final frame = RRect.fromRectAndRadius(
-          Rect.fromLTWH(w * 0.22, h * 0.18, w * 0.38, h * 0.64),
-          const Radius.circular(3),
-        );
-        canvas.drawRRect(frame, stroke);
-        canvas.drawLine(
-          Offset(w * 0.48, h * 0.50),
-          Offset(w * 0.84, h * 0.50),
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * 0.22, h * 0.18, w * 0.38, h * 0.64),
+            const Radius.circular(3),
+          ),
           stroke,
         );
+        canvas.drawLine(Offset(w * 0.48, h * 0.50), Offset(w * 0.84, h * 0.50), stroke);
         final arrow = Path()
           ..moveTo(w * 0.73, h * 0.39)
           ..lineTo(w * 0.85, h * 0.50)
           ..lineTo(w * 0.73, h * 0.61);
         canvas.drawPath(arrow, stroke);
         break;
-
       case AdhkarArtKind.enterHome:
         final house = Path()
           ..moveTo(w * 0.50, h * 0.18)
@@ -492,18 +462,14 @@ class _AdhkarArtPainter extends CustomPainter {
           ..lineTo(w * 0.18, h * 0.44)
           ..close();
         canvas.drawPath(house, stroke);
-        canvas.drawRect(
-          Rect.fromLTWH(w * 0.43, h * 0.56, w * 0.14, h * 0.26),
-          fill,
-        );
+        canvas.drawRect(Rect.fromLTWH(w * 0.43, h * 0.56, w * 0.14, h * 0.26), fill);
         break;
     }
   }
 
   @override
-  bool shouldRepaint(covariant _AdhkarArtPainter oldDelegate) {
-    return oldDelegate.kind != kind || oldDelegate.color != color;
-  }
+  bool shouldRepaint(covariant _AdhkarArtPainter oldDelegate) =>
+      oldDelegate.kind != kind || oldDelegate.color != color;
 }
 
 class AdhkarGroupSpec {
@@ -537,12 +503,10 @@ String toEnglishNumbers(String input) {
 String _normalizeArabic(String input) {
   var s = toEnglishNumbers(input);
   s = s.replaceAll(
-    RegExp(
-      r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E8\u06EA-\u06ED]',
-    ),
+    RegExp(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E8\u06EA-\u06ED]'),
     '',
   );
-  s = s
+  return s
       .replaceAll('سورة', '')
       .replaceAll('ٱ', 'ا')
       .replaceAll('أ', 'ا')
@@ -554,7 +518,6 @@ String _normalizeArabic(String input) {
       .replaceAll('ة', 'ه')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
-  return s;
 }
 
 class QuranReciter {
@@ -570,61 +533,17 @@ class QuranReciter {
 }
 
 const List<QuranReciter> quranReciters = [
-  QuranReciter(
-    id: 'alafasy',
-    nameAr: 'مشاري راشد العفاسي',
-    everyAyahFolder: 'Alafasy_128kbps',
-  ),
-  QuranReciter(
-    id: 'abdul_basit_murattal',
-    nameAr: 'عبد الباسط عبد الصمد (مرتل)',
-    everyAyahFolder: 'Abdul_Basit_Murattal_192kbps',
-  ),
-  QuranReciter(
-    id: 'abdul_basit_mujawwad',
-    nameAr: 'عبد الباسط عبد الصمد (مجود)',
-    everyAyahFolder: 'Abdul_Basit_Mujawwad_128kbps',
-  ),
-  QuranReciter(
-    id: 'banna',
-    nameAr: 'محمود علي البنا',
-    everyAyahFolder: 'Mahmoud_Ali_Al_Banna_32kbps',
-  ),
-  QuranReciter(
-    id: 'mustafa_ismail',
-    nameAr: 'مصطفى إسماعيل',
-    everyAyahFolder: 'Mustafa_Ismail_48kbps',
-  ),
-  QuranReciter(
-    id: 'fares_abbad',
-    nameAr: 'فارس عباد',
-    everyAyahFolder: 'Fares_Abbad_64kbps',
-  ),
-  QuranReciter(
-    id: 'ahmed_ajamy',
-    nameAr: 'أحمد العجمي',
-    everyAyahFolder: 'Ahmed_ibn_Ali_al-Ajamy_128kbps',
-  ),
-  QuranReciter(
-    id: 'minshawi_murattal',
-    nameAr: 'محمد صديق المنشاوي (مرتل)',
-    everyAyahFolder: 'Minshawy_Murattal_128kbps',
-  ),
-  QuranReciter(
-    id: 'minshawi_mujawwad',
-    nameAr: 'محمد صديق المنشاوي (مجود)',
-    everyAyahFolder: 'Minshawy_Mujawwad_192kbps',
-  ),
-  QuranReciter(
-    id: 'husary',
-    nameAr: 'محمود خليل الحصري',
-    everyAyahFolder: 'Husary_128kbps',
-  ),
-  QuranReciter(
-    id: 'sudais',
-    nameAr: 'عبد الرحمن السديس',
-    everyAyahFolder: 'Abdurrahmaan_As-Sudais_192kbps',
-  ),
+  QuranReciter(id: 'alafasy', nameAr: 'مشاري راشد العفاسي', everyAyahFolder: 'Alafasy_128kbps'),
+  QuranReciter(id: 'abdul_basit_murattal', nameAr: 'عبد الباسط عبد الصمد (مرتل)', everyAyahFolder: 'Abdul_Basit_Murattal_192kbps'),
+  QuranReciter(id: 'abdul_basit_mujawwad', nameAr: 'عبد الباسط عبد الصمد (مجود)', everyAyahFolder: 'Abdul_Basit_Mujawwad_128kbps'),
+  QuranReciter(id: 'banna', nameAr: 'محمود علي البنا', everyAyahFolder: 'Mahmoud_Ali_Al_Banna_32kbps'),
+  QuranReciter(id: 'mustafa_ismail', nameAr: 'مصطفى إسماعيل', everyAyahFolder: 'Mustafa_Ismail_48kbps'),
+  QuranReciter(id: 'fares_abbad', nameAr: 'فارس عباد', everyAyahFolder: 'Fares_Abbad_64kbps'),
+  QuranReciter(id: 'ahmed_ajamy', nameAr: 'أحمد العجمي', everyAyahFolder: 'Ahmed_ibn_Ali_al-Ajamy_128kbps'),
+  QuranReciter(id: 'minshawi_murattal', nameAr: 'محمد صديق المنشاوي (مرتل)', everyAyahFolder: 'Minshawy_Murattal_128kbps'),
+  QuranReciter(id: 'minshawi_mujawwad', nameAr: 'محمد صديق المنشاوي (مجود)', everyAyahFolder: 'Minshawy_Mujawwad_192kbps'),
+  QuranReciter(id: 'husary', nameAr: 'محمود خليل الحصري', everyAyahFolder: 'Husary_128kbps'),
+  QuranReciter(id: 'sudais', nameAr: 'عبد الرحمن السديس', everyAyahFolder: 'Abdurrahmaan_As-Sudais_192kbps'),
 ];
 
 class QuranAudioController {
@@ -660,7 +579,7 @@ class QuranAudioController {
     await player.setReleaseMode(ReleaseMode.stop);
   }
 
-  Future<void> playAyah({
+  Future<void> playMedia({
     required String url,
     required String title,
     required String artist,
@@ -759,6 +678,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   int? _activePostIndex;
   int _queueIndexInPost = 0;
   int? _activeAyahNumber;
+  String? _activeStoryTitle;
   bool _isAdvancingQueue = false;
   bool _isAudioLoading = false;
 
@@ -854,6 +774,131 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     _wordSearchCtrl.dispose();
     _audio.dispose();
     super.dispose();
+  }
+
+  Future<void> _playProphetStoryAudio(ProphetStoryAudio story) async {
+    if (story.audioUrl.trim().isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('أضف رابط MP3 موثوقاً لحلقة ${story.prophetName}.'),
+        ),
+      );
+      return;
+    }
+
+    _isAdvancingQueue = false;
+    setState(() {
+      _activePostId = null;
+      _activePostIndex = null;
+      _activeAyahNumber = null;
+      _activeStoryTitle = story.prophetName;
+      _isAudioLoading = true;
+    });
+
+    try {
+      await _audio.playMedia(
+        url: story.audioUrl,
+        title: story.prophetName,
+        artist: '${story.narratorName} • ${story.sourceName}',
+      );
+      if (!mounted) return;
+      setState(() => _isAudioLoading = false);
+    } catch (_) {
+      await _stopAudio();
+    }
+  }
+
+  void _openProphetStoriesSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(ctx).size.height * 0.76,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.headphones_rounded, color: fbBlue),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'قصص الأنبياء صوتياً',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            color: fbTextDark,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: fbDivider),
+                Expanded(
+                  child: ListView.separated(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: prophetStoriesAudio.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      final story = prophetStoriesAudio[i];
+                      final isPlaying = _activeStoryTitle == story.prophetName;
+                      return Card(
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: isPlaying
+                                ? fbBlue
+                                : const Color(0xFFE7F3FF),
+                            child: Icon(
+                              isPlaying
+                                  ? Icons.volume_up_rounded
+                                  : Icons.play_arrow_rounded,
+                              color: isPlaying ? Colors.white : fbBlue,
+                            ),
+                          ),
+                          title: Text(
+                            story.prophetName,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: Text(
+                            '${story.summary}\n${story.narratorName} • ${story.sourceName}',
+                          ),
+                          isThreeLine: true,
+                          trailing: IconButton(
+                            icon: Icon(
+                              isPlaying
+                                  ? Icons.stop_circle
+                                  : Icons.headphones,
+                              color: isPlaying ? fbBlue : Colors.grey,
+                            ),
+                            onPressed: () => isPlaying
+                                ? _stopAudio()
+                                : _playProphetStoryAudio(story),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _openAdhkarPickerSheet() {
@@ -1397,6 +1442,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       _activePostIndex = null;
       _queueIndexInPost = 0;
       _activeAyahNumber = null;
+      _activeStoryTitle = null;
       _isAudioLoading = false;
     });
   }
@@ -1408,6 +1454,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
 
     _isAdvancingQueue = true;
     setState(() {
+      _activeStoryTitle = null;
       _activePostId = post.id;
       _activePostIndex = targetIndex;
       _queueIndexInPost = 0;
@@ -1451,7 +1498,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
           surahNumber: post.surahNumber,
           ayahNumber: _activeAyahNumber!,
         );
-        await _audio.playAyah(
+        await _audio.playMedia(
           url: url,
           title:
               '${post.surahName} • ص ${post.pageNumber} • آية $_activeAyahNumber',
@@ -1540,6 +1587,8 @@ class _QuranFeedPageState extends State<QuranFeedPage>
         ? _displayPosts[_activePostIndex!]
         : null;
 
+    final hasActiveAudio = _activePostId != null || _activeStoryTitle != null;
+
     return Scaffold(
       backgroundColor: fbBg,
       appBar: AppBar(
@@ -1549,6 +1598,11 @@ class _QuranFeedPageState extends State<QuranFeedPage>
           style: TextStyle(color: fbBlue, fontWeight: FontWeight.w900),
         ),
         actions: [
+          IconButton(
+            tooltip: 'قصص الأنبياء صوتياً',
+            icon: const Icon(Icons.headphones_rounded, color: fbBlue),
+            onPressed: _openProphetStoriesSheet,
+          ),
           IconButton(
             tooltip: 'الأذكار',
             icon: const Icon(Icons.add_circle_outline_rounded, color: fbBlue),
@@ -1610,7 +1664,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                 ),
               ),
             ),
-          if (_activePostId != null)
+          if (hasActiveAudio)
             Container(
               color: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1627,21 +1681,24 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      activePost != null
-                          ? '${activePost.surahName} • ص ${activePost.pageNumber} • آية $_activeAyahNumber'
-                          : 'جاري التشغيل...',
+                      _activeStoryTitle ??
+                          (activePost != null
+                              ? '${activePost.surahName} • ص ${activePost.pageNumber} • آية $_activeAyahNumber'
+                              : 'جاري التشغيل...'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  IconButton(
-                    onPressed: _playPreviousPost,
-                    icon: const Icon(Icons.skip_previous),
-                  ),
-                  IconButton(
-                    onPressed: _playNextPost,
-                    icon: const Icon(Icons.skip_next),
-                  ),
+                  if (_activePostId != null) ...[
+                    IconButton(
+                      onPressed: _playPreviousPost,
+                      icon: const Icon(Icons.skip_previous),
+                    ),
+                    IconButton(
+                      onPressed: _playNextPost,
+                      icon: const Icon(Icons.skip_next),
+                    ),
+                  ],
                   TextButton(
                     onPressed: _stopAudio,
                     child: const Text('توقف'),
