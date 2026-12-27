@@ -1000,6 +1000,183 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     }
   }
 
+  ({
+    int pagesCount,
+    int juzCount,
+    List<String> surahs,
+    List<QuranPost> readPosts,
+  }) _computeReadingStats() {
+    final readPosts = _allPosts
+        .where((post) => _readPostIds.contains(post.id))
+        .toList()
+      ..sort((a, b) => a.pageNumber.compareTo(b.pageNumber));
+
+    final juzSet = <int>{};
+    final surahSet = <String>{};
+
+    for (final post in readPosts) {
+      juzSet.add(post.juzNumber);
+      for (final surah in post.surahsOnPage) {
+        final clean = surah.trim();
+        if (clean.isNotEmpty) surahSet.add(clean);
+      }
+    }
+
+    return (
+      pagesCount: readPosts.length,
+      juzCount: juzSet.length,
+      surahs: surahSet.toList(),
+      readPosts: readPosts,
+    );
+  }
+
+  void _openReadStatsSheet() {
+    final stats = _computeReadingStats();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(ctx).size.height * 0.72,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.notifications_active_rounded,
+                        color: fbBlue,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'ملخص القراءة',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            color: fbTextDark,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                  const Divider(color: fbDivider),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _StatBox(
+                          label: 'السور المقروءة',
+                          value: toArabicIndicNumbers(stats.surahs.length),
+                          color: fbBlue,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _StatBox(
+                          label: 'عدد الصفحات',
+                          value: toArabicIndicNumbers(stats.pagesCount),
+                          color: readCardBorder,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _StatBox(
+                          label: 'عدد الأجزاء',
+                          value: toArabicIndicNumbers(stats.juzCount),
+                          color: const Color(0xFF0A3D8F),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'السور التي تمت قراءتها:',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                      color: fbTextDark,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (stats.surahs.isEmpty)
+                    const Expanded(
+                      child: Center(
+                        child: Text(
+                          'لم يتم تحديد أي صفحة كـ "قرئت" بعد.',
+                          style: TextStyle(color: fbTextGrey),
+                        ),
+                      ),
+                    )
+                  else ...[
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final s in stats.surahs)
+                          Chip(
+                            label: Text(
+                              s,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: readCardText,
+                              ),
+                            ),
+                            backgroundColor: readCardBg,
+                            side: const BorderSide(color: readCardBorder),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const Divider(color: fbDivider),
+                    Expanded(
+                      child: ListView.separated(
+                        itemCount: stats.readPosts.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (_, i) {
+                          final p = stats.readPosts[i];
+                          return ListTile(
+                            dense: true,
+                            leading: const Icon(
+                              Icons.check_circle_rounded,
+                              color: readCardBorder,
+                            ),
+                            title: Text(
+                              'صفحة ${toArabicIndicNumbers(p.pageNumber)} • ${p.surahsOnPage.join('، ')}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(
+                              'الجزء ${toArabicIndicNumbers(p.juzNumber)}',
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {}
 
@@ -2118,6 +2295,8 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   }
 
   Widget _buildTopNavTabs() {
+    final readSurahsCount = _computeReadingStats().surahs.length;
+
     final tabs = [
       (Icons.home_rounded, 0, () {
         setState(() => _selectedTopTab = 0);
@@ -2143,7 +2322,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       }),
       (Icons.notifications_none_rounded, 4, () {
         setState(() => _selectedTopTab = 4);
-        _scrollToNextUnreadPost();
+        _openReadStatsSheet();
       }),
     ];
 
@@ -2177,22 +2356,22 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                         size: 25,
                         color: _selectedTopTab == t.$2 ? fbBlue : fbTextGrey,
                       ),
-                      if (t.$2 == 4)
+                      if (t.$2 == 4 && readSurahsCount > 0)
                         Positioned(
                           top: -4,
-                          right: -6,
+                          right: -8,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 4,
                               vertical: 1,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFE41E3F),
+                              color: readCardBorder,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Text(
-                              '2',
-                              style: TextStyle(
+                            child: Text(
+                              toArabicIndicNumbers(readSurahsCount),
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
@@ -2742,6 +2921,52 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                   ),
                 );
               },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatBox extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _StatBox({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
+              color: color,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF050505),
             ),
           ),
         ],
