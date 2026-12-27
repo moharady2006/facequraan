@@ -747,6 +747,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   static const readCardBg = Color(0xFFE8F5E9);
   static const readCardHeader = Color(0xFFC8E6C9);
   static const readCardText = Color(0xFF1B5E20);
+  static const String _basmalaText = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
 
   final ScrollController _feedScrollController = ScrollController();
   final QuranAudioController _audio = QuranAudioController();
@@ -2456,44 +2457,112 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     );
   }
 
+  String _stripLeadingBasmala(String text) {
+    final normTarget = _normalizeArabic(_basmalaText);
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return trimmed;
+
+    final words = trimmed.split(RegExp(r'\s+'));
+    if (words.length >= 4) {
+      final firstFourNorm = _normalizeArabic(words.take(4).join(' '));
+      if (firstFourNorm == normTarget) {
+        return words.skip(4).join(' ').trim();
+      }
+    }
+    return trimmed;
+  }
+
+  Widget _buildCenteredSurahBanner({
+    required int surahNumber,
+    required String surahName,
+    required bool isRead,
+  }) {
+    final showBasmala = surahNumber != 9 && surahNumber != 1;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.of(context).size.width - 52;
+        return SizedBox(
+          width: w,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 10, bottom: 6),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 7, horizontal: 12),
+                decoration: BoxDecoration(
+                  color: isRead ? readCardHeader : fbBg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: isRead ? readCardBorder : fbDivider,
+                  ),
+                ),
+                child: Text(
+                  surahName,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    color: isRead ? readCardText : fbTextDark,
+                  ),
+                ),
+              ),
+              if (showBasmala)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 10),
+                  child: Text(
+                    _basmalaText,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: isRead ? readCardBorder : fbBlue,
+                      fontFamily: 'Cairo',
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildMushafPageBody(QuranPost post, bool isPlaying, bool isRead) {
     final spans = <InlineSpan>[];
     for (int i = 0; i < post.ayahs.length; i++) {
       final ayah = post.ayahs[i];
       final isCurrentAyah = isPlaying && _queueIndexInPost == i;
 
-      if (i > 0 && post.ayahs[i - 1].surahNumber != ayah.surahNumber) {
+      final isSurahStart = i == 0
+          ? ayah.numberInSurah == 1
+          : post.ayahs[i - 1].surahNumber != ayah.surahNumber;
+
+      if (isSurahStart) {
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
-            child: Container(
-              width: double.infinity,
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              decoration: BoxDecoration(
-                color: isRead ? readCardHeader : fbBg,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: isRead ? readCardBorder : fbDivider,
-                ),
-              ),
-              child: Text(
-                ayah.surahName,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
-                  color: isRead ? readCardText : fbTextDark,
-                ),
-              ),
+            child: _buildCenteredSurahBanner(
+              surahNumber: ayah.surahNumber,
+              surahName: ayah.surahName,
+              isRead: isRead,
             ),
           ),
         );
       }
 
+      final displayAyahText = (ayah.numberInSurah == 1 && ayah.surahNumber != 1)
+          ? _stripLeadingBasmala(ayah.text)
+          : ayah.text;
+
       spans.add(
         TextSpan(
-          text: '${ayah.text} ',
+          text: '$displayAyahText ',
           style: TextStyle(
             backgroundColor: isCurrentAyah ? const Color(0xFFDDEFD8) : null,
           ),
