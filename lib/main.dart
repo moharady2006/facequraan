@@ -405,6 +405,46 @@ class _FacebookLoginScreenState extends State<FacebookLoginScreen> {
   }
 }
 
+class QuranRadioStation {
+  final String name;
+  final String reciter;
+  final String streamUrl;
+
+  const QuranRadioStation({
+    required this.name,
+    required this.reciter,
+    required this.streamUrl,
+  });
+}
+
+const List<QuranRadioStation> quranRadioStations = [
+  QuranRadioStation(
+    name: 'إذاعة القرآن الكريم - القاهرة',
+    reciter: 'بث مباشر متنوع',
+    streamUrl: 'https://stream.radiojar.com/8s5u5tpdtwzuv',
+  ),
+  QuranRadioStation(
+    name: 'إذاعة مشاري العفاسي',
+    reciter: 'مشاري راشد العفاسي',
+    streamUrl: 'https://backup.qurango.net/radio/mishary_alafasi',
+  ),
+  QuranRadioStation(
+    name: 'إذاعة عبد الباسط عبد الصمد',
+    reciter: 'عبد الباسط عبد الصمد',
+    streamUrl: 'https://backup.qurango.net/radio/abdulbasit_abdulsamad_mojawwad',
+  ),
+  QuranRadioStation(
+    name: 'إذاعة محمد صديق المنشاوي',
+    reciter: 'محمد صديق المنشاوي',
+    streamUrl: 'https://backup.qurango.net/radio/mohammed_siddiq_alminshawi',
+  ),
+  QuranRadioStation(
+    name: 'إذاعة محمود خليل الحصري',
+    reciter: 'محمود خليل الحصري',
+    streamUrl: 'https://backup.qurango.net/radio/mahmoud_khalil_alhusary',
+  ),
+];
+
 enum AdhkarArtKind {
   morningSun,
   eveningMoon,
@@ -859,6 +899,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   int _queueIndexInPost = 0;
   int? _activeAyahNumber;
   String? _activeStoryTitle;
+  String? _activeRadioTitle;
   bool _isAdvancingQueue = false;
   bool _isAudioLoading = false;
 
@@ -984,6 +1025,122 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     super.dispose();
   }
 
+  Future<void> _playRadioStation(QuranRadioStation station) async {
+    _isAdvancingQueue = false;
+    setState(() {
+      _activePostId = null;
+      _activePostIndex = null;
+      _activeAyahNumber = null;
+      _activeStoryTitle = null;
+      _activeRadioTitle = station.name;
+      _isAudioLoading = true;
+    });
+
+    try {
+      await _audio.playMedia(
+        url: station.streamUrl,
+        title: station.name,
+        artist: station.reciter,
+      );
+      if (!mounted) return;
+      setState(() => _isAudioLoading = false);
+    } catch (_) {
+      await _stopAudio();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر تشغيل ${station.name} حالياً.')),
+      );
+    }
+  }
+
+  void _openQuranRadioSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(ctx).size.height * 0.65,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.radio_rounded, color: fbBlue),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'إذاعة القرآن الكريم',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            color: fbTextDark,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: fbDivider),
+                Expanded(
+                  child: ListView.separated(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: quranRadioStations.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      final station = quranRadioStations[i];
+                      final isPlaying = _activeRadioTitle == station.name;
+                      return Card(
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor:
+                                isPlaying ? fbBlue : const Color(0xFFE7F3FF),
+                            child: Icon(
+                              isPlaying
+                                  ? Icons.volume_up_rounded
+                                  : Icons.radio_rounded,
+                              color: isPlaying ? Colors.white : fbBlue,
+                            ),
+                          ),
+                          title: Text(
+                            station.name,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: Text(station.reciter),
+                          trailing: IconButton(
+                            icon: Icon(
+                              isPlaying
+                                  ? Icons.stop_circle
+                                  : Icons.play_circle_fill,
+                              color: isPlaying ? Colors.red : fbBlue,
+                            ),
+                            onPressed: () => isPlaying
+                                ? _stopAudio()
+                                : _playRadioStation(station),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _playProphetStoryAudio(ProphetStoryAudio story) async {
     String url = story.audioUrl.trim();
     if (url.isEmpty && story.archiveIdentifier.trim().isNotEmpty) {
@@ -1025,6 +1182,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       _activePostId = null;
       _activePostIndex = null;
       _activeAyahNumber = null;
+      _activeRadioTitle = null;
       _activeStoryTitle = story.prophetName;
       _isAudioLoading = true;
     });
@@ -1583,6 +1741,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       _queueIndexInPost = 0;
       _activeAyahNumber = null;
       _activeStoryTitle = null;
+      _activeRadioTitle = null;
       _isAudioLoading = false;
     });
   }
@@ -1595,6 +1754,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     _isAdvancingQueue = true;
     setState(() {
       _activeStoryTitle = null;
+      _activeRadioTitle = null;
       _activePostId = post.id;
       _activePostIndex = targetIndex;
       _queueIndexInPost = 0;
@@ -1879,10 +2039,22 @@ class _QuranFeedPageState extends State<QuranFeedPage>
           );
         }
       }),
-      (Icons.group_outlined, 1, _openAdhkarPickerSheet),
-      (Icons.ondemand_video_rounded, 2, _openProphetStoriesSheet),
-      (Icons.storefront_outlined, 3, _openSurahIndexAndSearch),
-      (Icons.notifications_none_rounded, 4, _scrollToNextUnreadPost),
+      (Icons.group_outlined, 1, () {
+        setState(() => _selectedTopTab = 1);
+        _openAdhkarPickerSheet();
+      }),
+      (Icons.ondemand_video_rounded, 2, () {
+        setState(() => _selectedTopTab = 2);
+        _openProphetStoriesSheet();
+      }),
+      (Icons.radio_rounded, 3, () {
+        setState(() => _selectedTopTab = 3);
+        _openQuranRadioSheet();
+      }),
+      (Icons.notifications_none_rounded, 4, () {
+        setState(() => _selectedTopTab = 4);
+        _scrollToNextUnreadPost();
+      }),
     ];
 
     return Container(
@@ -2007,7 +2179,9 @@ class _QuranFeedPageState extends State<QuranFeedPage>
         ? _displayPosts[_activePostIndex!]
         : null;
 
-    final hasActiveAudio = _activePostId != null || _activeStoryTitle != null;
+    final hasActiveAudio = _activePostId != null ||
+        _activeStoryTitle != null ||
+        _activeRadioTitle != null;
 
     return Scaffold(
       backgroundColor: fbBg,
@@ -2024,6 +2198,11 @@ class _QuranFeedPageState extends State<QuranFeedPage>
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'إذاعة القرآن الكريم',
+            icon: const Icon(Icons.radio_rounded, color: fbTextDark),
+            onPressed: _openQuranRadioSheet,
+          ),
           IconButton(
             tooltip: 'قصص الأنبياء صوتياً',
             icon: const Icon(Icons.headphones_rounded, color: fbTextDark),
@@ -2212,11 +2391,17 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   else
-                    const Icon(Icons.volume_up, color: fbBlue),
+                    Icon(
+                      _activeRadioTitle != null
+                          ? Icons.radio_rounded
+                          : Icons.volume_up,
+                      color: fbBlue,
+                    ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _activeStoryTitle ??
+                      _activeRadioTitle ??
+                          _activeStoryTitle ??
                           (activePost != null
                               ? '${activePost.surahName} • ص ${activePost.pageNumber} • آية $_activeAyahNumber'
                               : 'جاري التشغيل...'),
@@ -2323,8 +2508,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                                 color: isRead ? readCardBg : mushafPaper,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color:
-                                      isRead ? readCardBorder : mushafGold,
+                                  color: isRead ? readCardBorder : mushafGold,
                                 ),
                               ),
                               child: Icon(
