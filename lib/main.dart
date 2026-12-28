@@ -351,6 +351,55 @@ class _AppBrandLogoAvatar extends StatelessWidget {
   }
 }
 
+class MuezzinVoice {
+  final String id;
+  final String nameAr;
+  final String sampleUrl;
+
+  const MuezzinVoice({
+    required this.id,
+    required this.nameAr,
+    required this.sampleUrl,
+  });
+}
+
+const List<MuezzinVoice> muezzinVoices = [
+  MuezzinVoice(
+    id: 'makkah',
+    nameAr: 'أذان الحرم المكي',
+    sampleUrl: 'https://www.islamcan.com/audio/adhan/azan1.mp3',
+  ),
+  MuezzinVoice(
+    id: 'madinah',
+    nameAr: 'أذان المسجد النبوي',
+    sampleUrl: 'https://www.islamcan.com/audio/adhan/azan2.mp3',
+  ),
+  MuezzinVoice(
+    id: 'alafasy',
+    nameAr: 'مشاري راشد العفاسي',
+    sampleUrl: 'https://www.islamcan.com/audio/adhan/azan3.mp3',
+  ),
+  MuezzinVoice(
+    id: 'abdul_basit',
+    nameAr: 'عبد الباسط عبد الصمد',
+    sampleUrl: 'https://www.islamcan.com/audio/adhan/azan4.mp3',
+  ),
+  MuezzinVoice(
+    id: 'nafees',
+    nameAr: 'ناصر القطامي',
+    sampleUrl: 'https://www.islamcan.com/audio/adhan/azan5.mp3',
+  ),
+];
+
+const List<(String key, String label)> prayerKeys = [
+  ('Fajr', 'الفجر'),
+  ('Sunrise', 'الشروق'),
+  ('Dhuhr', 'الظهر'),
+  ('Asr', 'العصر'),
+  ('Maghrib', 'المغرب'),
+  ('Isha', 'العشاء'),
+];
+
 class QuranRadioStation {
   final String name;
   final String reciter;
@@ -795,6 +844,28 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   int _readSurahsCount = 0;
   int _audioStopGeneration = 0;
 
+  // مواقيت الصلاة وإعدادات المؤذنين
+  String _prayerCity = 'Cairo';
+  String _prayerCountry = 'Egypt';
+  Map<String, String> _prayerTimings = const {};
+  bool _loadingPrayerTimes = false;
+  final Map<String, bool> _prayerReminderEnabled = {
+    'Fajr': true,
+    'Sunrise': false,
+    'Dhuhr': true,
+    'Asr': true,
+    'Maghrib': true,
+    'Isha': true,
+  };
+  final Map<String, String> _prayerMuezzinIds = {
+    'Fajr': 'makkah',
+    'Sunrise': 'madinah',
+    'Dhuhr': 'madinah',
+    'Asr': 'alafasy',
+    'Maghrib': 'makkah',
+    'Isha': 'abdul_basit',
+  };
+
   List<QuranRadioStation> _radioStations = List.of(fallbackQuranRadioStations);
   bool _loadingRadios = false;
   bool _fetchedRadiosOnce = false;
@@ -873,7 +944,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     ),
   ];
 
-  /// نافذة منبثقة في وسط الشاشة بحركة تدريجية وتصميم مستوحى من فيسبوك.
   Future<T?> _showFacebookCenterDialog<T>({
     required String title,
     required IconData icon,
@@ -1041,8 +1111,303 @@ class _QuranFeedPageState extends State<QuranFeedPage>
 
     _initAdhkarCounters();
     unawaited(_loadSavedAdhkarCounters());
+    unawaited(_loadPrayerSettingsAndTimings());
     _loadUserSession();
     _loadQuran();
+  }
+
+  Future<void> _loadPrayerSettingsAndTimings() async {
+    final prefs = await SharedPreferences.getInstance();
+    _prayerCity = prefs.getString('prayer_city') ?? 'Cairo';
+    _prayerCountry = prefs.getString('prayer_country') ?? 'Egypt';
+
+    for (final p in prayerKeys) {
+      final key = p.$1;
+      _prayerReminderEnabled[key] =
+          prefs.getBool('prayer_rem_$key') ?? (_prayerReminderEnabled[key] ?? true);
+      _prayerMuezzinIds[key] =
+          prefs.getString('prayer_muezzin_$key') ?? (_prayerMuezzinIds[key] ?? 'makkah');
+    }
+    if (mounted) setState(() {});
+    await _fetchPrayerTimings();
+  }
+
+  Future<void> _savePrayerSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('prayer_city', _prayerCity);
+    await prefs.setString('prayer_country', _prayerCountry);
+    for (final p in prayerKeys) {
+      final key = p.$1;
+      await prefs.setBool(
+        'prayer_rem_$key',
+        _prayerReminderEnabled[key] ?? true,
+      );
+      await prefs.setString(
+        'prayer_muezzin_$key',
+        _prayerMuezzinIds[key] ?? 'makkah',
+      );
+    }
+  }
+
+  Future<void> _fetchPrayerTimings() async {
+    if (_loadingPrayerTimes) return;
+    setState(() => _loadingPrayerTimes = true);
+    try {
+      final uri = Uri.parse(
+        'https://api.aladhan.com/v1/timingsByCity'
+        '?city=${Uri.encodeComponent(_prayerCity)}'
+        '&country=${Uri.encodeComponent(_prayerCountry)}'
+        '&method=5',
+      );
+      final res = await http.get(uri).timeout(const Duration(seconds: 10));
+      if (res.statusCode == 200) {
+        final decoded = json.decode(res.body) as Map<String, dynamic>;
+        final timings =
+            Map<String, dynamic>.from(decoded['data']?['timings'] ?? {});
+        if (mounted) {
+          setState(() {
+            _prayerTimings = {
+              for (final entry in timings.entries)
+                entry.key: entry.value.toString().split(' ').first,
+            };
+          });
+        }
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingPrayerTimes = false);
+    }
+  }
+
+  MuezzinVoice _muezzinForPrayer(String prayerKey) {
+    final id = _prayerMuezzinIds[prayerKey] ?? 'makkah';
+    return muezzinVoices.firstWhere(
+      (m) => m.id == id,
+      orElse: () => muezzinVoices.first,
+    );
+  }
+
+  Future<void> _previewMuezzin(String prayerLabel, MuezzinVoice voice) async {
+    _isAdvancingQueue = false;
+    _bindAudioCallbacks();
+    setState(() {
+      _activePostId = null;
+      _activePostIndex = null;
+      _activeStoryTitle = 'أذان $prayerLabel • ${voice.nameAr}';
+      _activeRadioTitle = null;
+      _isAudioLoading = true;
+    });
+    try {
+      await _audio
+          .playMedia(
+            url: voice.sampleUrl,
+            title: 'أذان $prayerLabel',
+            artist: voice.nameAr,
+          )
+          .timeout(const Duration(seconds: 8));
+      if (!mounted) return;
+      setState(() => _isAudioLoading = false);
+    } catch (e) {
+      unawaited(_stopAudio());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر تشغيل صوت المؤذن: $e')),
+      );
+    }
+  }
+
+  void _openPrayerTimesDialog() {
+    if (_prayerTimings.isEmpty && !_loadingPrayerTimes) {
+      unawaited(_fetchPrayerTimings());
+    }
+    final cityCtrl = TextEditingController(text: _prayerCity);
+    final countryCtrl = TextEditingController(text: _prayerCountry);
+
+    _showFacebookCenterDialog<void>(
+      title: 'مواقيت الصلاة والتذكيرات',
+      subtitle: '$_prayerCity، $_prayerCountry • مؤذن مستقل لكل صلاة',
+      icon: Icons.access_time_filled_rounded,
+      maxWidth: 580,
+      bodyBuilder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: cityCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'المدينة',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: countryCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'الدولة',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: fbBlue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                    ),
+                    onPressed: () async {
+                      _prayerCity = cityCtrl.text.trim().isEmpty
+                          ? 'Cairo'
+                          : cityCtrl.text.trim();
+                      _prayerCountry = countryCtrl.text.trim().isEmpty
+                          ? 'Egypt'
+                          : countryCtrl.text.trim();
+                      await _savePrayerSettings();
+                      await _fetchPrayerTimings();
+                      setModalState(() {});
+                    },
+                    child: _loadingPrayerTimes
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('تحديث'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              for (final p in prayerKeys) ...[
+                Builder(builder: (_) {
+                  final key = p.$1;
+                  final label = p.$2;
+                  final time = _prayerTimings[key] ?? '--:--';
+                  final enabled = _prayerReminderEnabled[key] ?? false;
+                  final voice = _muezzinForPrayer(key);
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: enabled
+                          ? const Color(0xFFF7F9FC)
+                          : const Color(0xFFF0F2F5),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: enabled
+                            ? fbBlue.withValues(alpha: 0.35)
+                            : fbDivider,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              label,
+                              style: const TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w900,
+                                color: fbTextDark,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE7F3FF),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                time,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  color: fbBlue,
+                                ),
+                              ),
+                            ),
+                            const Spacer(),
+                            Switch(
+                              value: enabled,
+                              activeTrackColor: fbBlue,
+                              onChanged: (val) async {
+                                setState(() => _prayerReminderEnabled[key] = val);
+                                await _savePrayerSettings();
+                                setModalState(() {});
+                              },
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                value: voice.id,
+                                isDense: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'صوت المؤذن',
+                                  contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 8,
+                                  ),
+                                  border: OutlineInputBorder(),
+                                ),
+                                items: [
+                                  for (final m in muezzinVoices)
+                                    DropdownMenuItem(
+                                      value: m.id,
+                                      child: Text(
+                                        m.nameAr,
+                                        style: const TextStyle(fontSize: 13),
+                                      ),
+                                    ),
+                                ],
+                                onChanged: (val) async {
+                                  if (val == null) return;
+                                  setState(() => _prayerMuezzinIds[key] = val);
+                                  await _savePrayerSettings();
+                                  setModalState(() {});
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton.filledTonal(
+                              tooltip: 'معاينة الأذان',
+                              onPressed: () =>
+                                  unawaited(_previewMuezzin(label, voice)),
+                              icon: const Icon(Icons.volume_up_rounded),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _rebuildUserPhotoProvider() {
@@ -1705,7 +2070,8 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       headerActions: [
         IconButton(
           tooltip: 'تحديث المحطات',
-          onPressed: _loadingRadios ? null : () => unawaited(_fetchLiveRadioStations()),
+          onPressed:
+              _loadingRadios ? null : () => unawaited(_fetchLiveRadioStations()),
           style: IconButton.styleFrom(
             backgroundColor: Colors.white.withValues(alpha: 0.16),
             foregroundColor: Colors.white,
@@ -2696,6 +3062,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       (Icons.home_rounded, 0),
       (Icons.ondemand_video_rounded, 1),
       (Icons.group_rounded, 2),
+      (Icons.access_time_filled_rounded, 6),
       (Icons.person_pin_rounded, 3),
       (Icons.notifications_rounded, 4),
       (Icons.menu_rounded, 5),
@@ -2723,6 +3090,8 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                     _openProphetStoriesSheet();
                   } else if (t.$2 == 2) {
                     _openAdhkarPickerSheet();
+                  } else if (t.$2 == 6) {
+                    _openPrayerTimesDialog();
                   } else if (t.$2 == 3) {
                     _openProfileDialog();
                   } else if (t.$2 == 4) {
@@ -2817,6 +3186,14 @@ class _QuranFeedPageState extends State<QuranFeedPage>
               avatarIcon: Icons.nights_stay_rounded,
               accentColor: const Color(0xFF2E7D32),
               onTap: () => _openAdhkarStory(_adhkarGroups[1]),
+            ),
+            const SizedBox(width: 8),
+            _buildStoryItemCard(
+              title: 'مواقيت الصلاة',
+              subtitle: 'أذان وتنبيه',
+              avatarIcon: Icons.access_time_filled_rounded,
+              accentColor: const Color(0xFF0A3D8F),
+              onTap: _openPrayerTimesDialog,
             ),
             const SizedBox(width: 8),
             _buildStoryItemCard(
