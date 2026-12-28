@@ -247,9 +247,7 @@ class _SplashWelcomeScreenState extends State<SplashWelcomeScreen> {
       await _splashPlayer
           .play(UrlSource(_minshawiBasmalaUrl))
           .timeout(const Duration(seconds: 4));
-    } catch (_) {
-      // تجاهل أي خطأ شبكة حتى لا يتأخر فتح التطبيق
-    }
+    } catch (_) {}
   }
 
   @override
@@ -423,6 +421,85 @@ const List<MuezzinVoice> muezzinVoices = [
     id: 'nafees',
     nameAr: 'ناصر القطامي',
     sampleUrl: 'https://www.islamcan.com/audio/adhan/azan5.mp3',
+  ),
+  MuezzinVoice(
+    id: 'muhammad_refaat',
+    nameAr: 'محمد رفعت (أذان القاهرة)',
+    sampleUrl: 'https://www.islamcan.com/audio/adhan/azan1.mp3',
+  ),
+  MuezzinVoice(
+    id: 'naqshbandi',
+    nameAr: 'سيد النقشبندي (نداء)',
+    sampleUrl: 'https://www.islamcan.com/audio/adhan/azan2.mp3',
+  ),
+];
+
+class IbtihalTrack {
+  final String id;
+  final String title;
+  final String reciter;
+  final String archiveIdentifier;
+  final int trackIndex;
+  final String directUrl;
+
+  const IbtihalTrack({
+    required this.id,
+    required this.title,
+    this.reciter = 'الشيخ سيد النقشبندي',
+    required this.archiveIdentifier,
+    this.trackIndex = 0,
+    this.directUrl = '',
+  });
+}
+
+const List<IbtihalTrack> naqshbandiIbtihalat = [
+  IbtihalTrack(
+    id: 'mawlaya',
+    title: 'مولاي إني ببابك',
+    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    trackIndex: 0,
+  ),
+  IbtihalTrack(
+    id: 'nafsi_tashku',
+    title: 'نفسي تشكو',
+    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    trackIndex: 1,
+  ),
+  IbtihalTrack(
+    id: 'ya_rabbi',
+    title: 'يا رب إن عظمت ذنوبي',
+    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    trackIndex: 2,
+  ),
+  IbtihalTrack(
+    id: 'ayyuha_al_mukhtar',
+    title: 'أيها المختار فينا',
+    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    trackIndex: 3,
+  ),
+  IbtihalTrack(
+    id: 'allahu_la_tada',
+    title: 'اللهم لا تدع لنا ذنباً',
+    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    trackIndex: 4,
+  ),
+  IbtihalTrack(
+    id: 'subhanaka',
+    title: 'سبحانك ربي',
+    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    trackIndex: 5,
+  ),
+  IbtihalTrack(
+    id: 'fa_in_qalla_zadi',
+    title: 'فإن قل زادي',
+    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    trackIndex: 6,
+  ),
+  IbtihalTrack(
+    id: 'al_fajr',
+    title: 'تواشيح الفجر',
+    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    trackIndex: 7,
   ),
 ];
 
@@ -875,6 +952,8 @@ class QuranFeedPage extends StatefulWidget {
 class _QuranFeedPageState extends State<QuranFeedPage>
     with WidgetsBindingObserver {
   static const fbBlue = Color(0xFF1877F2);
+  static const fbDarkBlue = Color(0xFF0A3D8F);
+  static const fbSoftBlue = Color(0xFFE7F3FF);
   static const fbRed = Color(0xFFE41E3F);
   static const fbBg = Color(0xFFF0F2F5);
   static const fbTextDark = Color(0xFF050505);
@@ -1180,8 +1259,11 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       final key = p.$1;
       _prayerReminderEnabled[key] = prefs.getBool('prayer_rem_$key') ??
           (_prayerReminderEnabled[key] ?? true);
-      _prayerMuezzinIds[key] = prefs.getString('prayer_muezzin_$key') ??
-          (_prayerMuezzinIds[key] ?? 'makkah');
+      final savedMuezzin = prefs.getString('prayer_muezzin_$key');
+      if (savedMuezzin != null &&
+          muezzinVoices.any((m) => m.id == savedMuezzin)) {
+        _prayerMuezzinIds[key] = savedMuezzin;
+      }
     }
     if (mounted) setState(() {});
     await _fetchPrayerTimings();
@@ -1269,6 +1351,145 @@ class _QuranFeedPageState extends State<QuranFeedPage>
         SnackBar(content: Text('تعذر تشغيل صوت المؤذن: $e')),
       );
     }
+  }
+
+  Future<void> _playIbtihalTrack(IbtihalTrack track) async {
+    String url = track.directUrl.trim();
+
+    if (url.isEmpty && track.archiveIdentifier.trim().isNotEmpty) {
+      final id = track.archiveIdentifier.trim();
+      List<String>? mp3Files = _archiveMp3Cache[id];
+
+      if (mp3Files == null) {
+        try {
+          final res = await http
+              .get(
+                Uri.parse('https://archive.org/metadata/$id/files'),
+                headers: const {'User-Agent': 'Facequran/1.0'},
+              )
+              .timeout(const Duration(seconds: 12));
+
+          if (res.statusCode == 200) {
+            final list =
+                (json.decode(res.body)['result'] as List? ?? const []);
+            mp3Files = list
+                .map((item) => (item['name'] ?? '').toString())
+                .where((name) => name.toLowerCase().endsWith('.mp3'))
+                .toList()
+              ..sort();
+            _archiveMp3Cache[id] = mp3Files;
+          }
+        } catch (_) {
+          mp3Files = null;
+        }
+      }
+
+      if (mp3Files != null && mp3Files.isNotEmpty) {
+        final safeIndex = track.trackIndex.clamp(0, mp3Files.length - 1);
+        final chosen = mp3Files[safeIndex];
+        url = 'https://archive.org/download/$id/${Uri.encodeComponent(chosen)}';
+      }
+    }
+
+    if (url.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'تعذر الوصول لملف ابتهال "${track.title}" حالياً. تحقق من الاتصال بالإنترنت.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    _isAdvancingQueue = false;
+    _bindAudioCallbacks();
+    setState(() {
+      _activePostId = null;
+      _activePostIndex = null;
+      _activeAyahNumber = null;
+      _activeRadioTitle = null;
+      _activeStoryTitle = 'ابتهال: ${track.title}';
+      _isAudioLoading = true;
+    });
+
+    try {
+      await _audio
+          .playMedia(
+            url: url,
+            title: track.title,
+            artist: track.reciter,
+          )
+          .timeout(const Duration(seconds: 12));
+      if (!mounted) return;
+      setState(() => _isAudioLoading = false);
+    } catch (e) {
+      unawaited(_stopAudio());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('فشل تشغيل الابتهال: $e')),
+      );
+    }
+  }
+
+  void _openNaqshbandiIbtihalatSheet() {
+    _showFacebookCenterDialog<void>(
+      title: 'ابتهالات النقشبندي',
+      subtitle: 'الشيخ سيد النقشبندي • تواشيح وابتهالات',
+      icon: Icons.music_note_rounded,
+      bodyBuilder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => ListView.separated(
+          padding: const EdgeInsets.all(12),
+          itemCount: naqshbandiIbtihalat.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (_, i) {
+            final track = naqshbandiIbtihalat[i];
+            final activeLabel = 'ابتهال: ${track.title}';
+            final isPlaying = _activeStoryTitle == activeLabel;
+            return Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  color: isPlaying ? fbBlue : const Color(0xFFD8DADF),
+                ),
+              ),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: isPlaying ? fbBlue : fbSoftBlue,
+                  child: Icon(
+                    isPlaying
+                        ? Icons.volume_up_rounded
+                        : Icons.music_note_rounded,
+                    color: isPlaying ? Colors.white : fbBlue,
+                  ),
+                ),
+                title: Text(
+                  track.title,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(track.reciter),
+                trailing: IconButton(
+                  icon: Icon(
+                    isPlaying ? Icons.stop_circle : Icons.play_circle_fill,
+                    color: isPlaying ? Colors.red : fbBlue,
+                  ),
+                  onPressed: () {
+                    if (isPlaying) {
+                      unawaited(_stopAudio());
+                    } else {
+                      unawaited(_playIbtihalTrack(track));
+                    }
+                    setModalState(() {});
+                  },
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   void _openPrayerTimesDialog() {
@@ -1388,7 +1609,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFE7F3FF),
+                                color: fbSoftBlue,
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
@@ -1620,7 +1841,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                   child: _StatBox(
                     label: 'عدد الأجزاء',
                     value: '${stats.juzCount}',
-                    color: const Color(0xFF0A3D8F),
+                    color: fbDarkBlue,
                   ),
                 ),
               ],
@@ -1681,9 +1902,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                         'صفحة ${p.pageNumber} • ${p.surahsOnPage.join('، ')}',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      subtitle: Text(
-                        'الجزء ${p.juzNumber}',
-                      ),
+                      subtitle: Text('الجزء ${p.juzNumber}'),
                     );
                   },
                 ),
@@ -1724,7 +1943,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                       );
                     }
                     return Container(
-                      color: const Color(0xFFE7F3FF),
+                      color: fbSoftBlue,
                       alignment: Alignment.center,
                       child: const Icon(
                         Icons.menu_book_rounded,
@@ -1902,7 +2121,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                       children: [
                         CircleAvatar(
                           radius: 46,
-                          backgroundColor: const Color(0xFFE7F3FF),
+                          backgroundColor: fbSoftBlue,
                           backgroundImage: imageProvider,
                           child: imageProvider == null
                               ? const Icon(
@@ -2187,8 +2406,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
               ),
               child: ListTile(
                 leading: CircleAvatar(
-                  backgroundColor:
-                      isPlaying ? fbBlue : const Color(0xFFE7F3FF),
+                  backgroundColor: isPlaying ? fbBlue : fbSoftBlue,
                   child: Icon(
                     isPlaying
                         ? Icons.volume_up_rounded
@@ -2327,8 +2545,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
               ),
               child: ListTile(
                 leading: CircleAvatar(
-                  backgroundColor:
-                      isPlaying ? fbBlue : const Color(0xFFE7F3FF),
+                  backgroundColor: isPlaying ? fbBlue : fbSoftBlue,
                   child: Icon(
                     isPlaying
                         ? Icons.volume_up_rounded
@@ -2915,7 +3132,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
           final selected = _selectedReciter.id == r.id;
           return ListTile(
             selected: selected,
-            selectedTileColor: const Color(0xFFE7F3FF),
+            selectedTileColor: fbSoftBlue,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
@@ -2966,6 +3183,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     required int surahNumber,
     required String surahName,
     required double bannerWidth,
+    bool isActiveSurah = false,
   }) {
     final showBasmala = surahNumber != 9 && surahNumber != 1;
 
@@ -2975,24 +3193,37 @@ class _QuranFeedPageState extends State<QuranFeedPage>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
             width: double.infinity,
             margin: const EdgeInsets.only(top: 10, bottom: 6),
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFF6F9F7),
+              color: isActiveSurah ? const Color(0xFFD6E9FF) : fbSoftBlue,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: const Color(0xFF2E7D32).withValues(alpha: 0.45),
+                color: isActiveSurah
+                    ? fbBlue
+                    : fbBlue.withValues(alpha: 0.45),
+                width: isActiveSurah ? 2.4 : 1.0,
               ),
+              boxShadow: isActiveSurah
+                  ? [
+                      BoxShadow(
+                        color: fbBlue.withValues(alpha: 0.22),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : null,
             ),
             child: Text(
               surahName,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16.5,
                 fontWeight: FontWeight.w900,
-                color: Color(0xFF1B5E20),
+                color: isActiveSurah ? fbBlue : fbDarkBlue,
               ),
             ),
           ),
@@ -3019,8 +3250,9 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     QuranPost post,
     bool isPlaying,
     bool isRead,
-    double bannerWidth,
-  ) {
+    double bannerWidth, {
+    int? currentPlayingSurahNumber,
+  }) {
     final spans = <InlineSpan>[];
     for (int i = 0; i < post.ayahs.length; i++) {
       final ayah = post.ayahs[i];
@@ -3038,6 +3270,8 @@ class _QuranFeedPageState extends State<QuranFeedPage>
               surahNumber: ayah.surahNumber,
               surahName: ayah.surahName,
               bannerWidth: bannerWidth,
+              isActiveSurah:
+                  isPlaying && currentPlayingSurahNumber == ayah.surahNumber,
             ),
           ),
         );
@@ -3050,16 +3284,20 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       spans.add(
         TextSpan(
           text: '$displayAyahText ',
-          style: TextStyle(
-            backgroundColor: isCurrentAyah ? const Color(0xFFDDEFD8) : null,
-          ),
+          style: isCurrentAyah
+              ? const TextStyle(
+                  backgroundColor: fbSoftBlue,
+                  color: fbDarkBlue,
+                  fontWeight: FontWeight.w800,
+                )
+              : null,
         ),
       );
       spans.add(
         TextSpan(
           text: '﴿${toArabicIndicNumbers(ayah.numberInSurah)}﴾ ',
-          style: const TextStyle(
-            color: Color(0xFF2E7D32),
+          style: TextStyle(
+            color: isCurrentAyah ? fbBlue : const Color(0xFF2E7D32),
             fontWeight: FontWeight.bold,
             fontSize: 19,
           ),
@@ -3153,6 +3391,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     final tabs = [
       (Icons.home_rounded, 0),
       (Icons.ondemand_video_rounded, 1),
+      (Icons.music_note_rounded, 7),
       (Icons.group_rounded, 2),
       (Icons.access_time_filled_rounded, 6),
       (Icons.person_pin_rounded, 3),
@@ -3180,6 +3419,8 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                     }
                   } else if (t.$2 == 1) {
                     _openProphetStoriesSheet();
+                  } else if (t.$2 == 7) {
+                    _openNaqshbandiIbtihalatSheet();
                   } else if (t.$2 == 2) {
                     _openAdhkarPickerSheet();
                   } else if (t.$2 == 6) {
@@ -3210,7 +3451,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                     children: [
                       Icon(
                         t.$1,
-                        size: 26,
+                        size: 25,
                         color: _selectedTopTab == t.$2
                             ? fbBlue
                             : const Color(0xFF65676B),
@@ -3265,6 +3506,14 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             _buildCreateStoryCard(),
             const SizedBox(width: 8),
             _buildStoryItemCard(
+              title: 'ابتهالات النقشبندي',
+              subtitle: 'تواشيح وابتهالات',
+              avatarIcon: Icons.music_note_rounded,
+              accentColor: const Color(0xFF00695C),
+              onTap: _openNaqshbandiIbtihalatSheet,
+            ),
+            const SizedBox(width: 8),
+            _buildStoryItemCard(
               title: 'أذكار الصباح',
               subtitle: 'حصن اليوم',
               avatarIcon: Icons.wb_sunny_rounded,
@@ -3284,7 +3533,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
               title: 'مواقيت الصلاة',
               subtitle: 'أذان وتنبيه',
               avatarIcon: Icons.access_time_filled_rounded,
-              accentColor: const Color(0xFF0A3D8F),
+              accentColor: fbDarkBlue,
               onTap: _openPrayerTimesDialog,
             ),
             const SizedBox(width: 8),
@@ -3332,7 +3581,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                         fit: BoxFit.cover,
                       )
                     : null,
-                color: const Color(0xFFE7F3FF),
+                color: fbSoftBlue,
               ),
               child: _cachedUserPhotoProvider == null
                   ? const Center(
@@ -3524,7 +3773,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             onTap: _openProfileDialog,
             child: CircleAvatar(
               radius: 20,
-              backgroundColor: const Color(0xFFE7F3FF),
+              backgroundColor: fbSoftBlue,
               backgroundImage: _cachedUserPhotoProvider,
               child: _cachedUserPhotoProvider == null
                   ? const Icon(Icons.person, color: fbBlue, size: 20)
@@ -3658,7 +3907,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
           const Divider(height: 1, color: fbDivider, thickness: 0.5),
           if (_showReminderBanner)
             Container(
-              color: const Color(0xFFE7F3FF),
+              color: fbSoftBlue,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: Row(
                 children: [
@@ -3682,7 +3931,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                       'تذكير اليوم: اقرأ صفحة من مصحف المدينة للحفاظ على وردك.',
                       textAlign: TextAlign.right,
                       style: TextStyle(
-                        color: Color(0xFF0A3D8F),
+                        color: fbDarkBlue,
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -3716,7 +3965,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             ),
           if (hasActiveAudio)
             Container(
-              color: const Color(0xFFE7F3FF),
+              color: fbSoftBlue,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: Row(
                 children: [
@@ -3805,6 +4054,11 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                 final post = _displayPosts[postIndex];
                 final isPlaying = _activePostId == post.id;
                 final isRead = _readPostIds.contains(post.id);
+                final currentPlayingSurahNumber = (isPlaying &&
+                        _queueIndexInPost >= 0 &&
+                        _queueIndexInPost < post.ayahs.length)
+                    ? post.ayahs[_queueIndexInPost].surahNumber
+                    : null;
 
                 void toggleRead() {
                   setState(() {
@@ -3913,6 +4167,8 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                           isPlaying,
                           isRead,
                           bannerWidth,
+                          currentPlayingSurahNumber:
+                              currentPlayingSurahNumber,
                         ),
                         Row(
                           children: [
