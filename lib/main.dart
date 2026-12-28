@@ -1603,7 +1603,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                 Expanded(
                   child: _StatBox(
                     label: 'السور المقروءة',
-                    value: toArabicIndicNumbers(stats.surahs.length),
+                    value: '${stats.surahs.length}',
                     color: fbBlue,
                   ),
                 ),
@@ -1611,7 +1611,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                 Expanded(
                   child: _StatBox(
                     label: 'عدد الصفحات',
-                    value: toArabicIndicNumbers(stats.pagesCount),
+                    value: '${stats.pagesCount}',
                     color: readCardBorder,
                   ),
                 ),
@@ -1619,7 +1619,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                 Expanded(
                   child: _StatBox(
                     label: 'عدد الأجزاء',
-                    value: toArabicIndicNumbers(stats.juzCount),
+                    value: '${stats.juzCount}',
                     color: const Color(0xFF0A3D8F),
                   ),
                 ),
@@ -1678,11 +1678,11 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                         color: readCardBorder,
                       ),
                       title: Text(
-                        'صفحة ${toArabicIndicNumbers(p.pageNumber)} • ${p.surahsOnPage.join('، ')}',
+                        'صفحة ${p.pageNumber} • ${p.surahsOnPage.join('، ')}',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(
-                        'الجزء ${toArabicIndicNumbers(p.juzNumber)}',
+                        'الجزء ${p.juzNumber}',
                       ),
                     );
                   },
@@ -3134,7 +3134,8 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             ),
             child: Center(
               child: Text(
-                '— ${toArabicIndicNumbers(post.pageNumber)} —',
+                '— ${post.pageNumber} —',
+                textDirection: TextDirection.ltr,
                 style: const TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
