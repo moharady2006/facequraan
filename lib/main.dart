@@ -189,15 +189,22 @@ class SplashWelcomeScreen extends StatefulWidget {
 
 class _SplashWelcomeScreenState extends State<SplashWelcomeScreen> {
   static const fbBlue = Color(0xFF1877F2);
+  static const String _minshawiBasmalaUrl =
+      'https://everyayah.com/data/Minshawy_Murattal_128kbps/001001.mp3';
+
+  final AudioPlayer _splashPlayer = AudioPlayer();
   Timer? _timer;
   bool _isNavigating = false;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(seconds: 3), () {
+    unawaited(_playSplashBasmala());
+
+    _timer = Timer(const Duration(seconds: 5), () {
       if (!mounted || _isNavigating) return;
       _isNavigating = true;
+      unawaited(_splashPlayer.stop().catchError((_) {}));
 
       Navigator.of(context).pushReplacement(
         PageRouteBuilder(
@@ -219,9 +226,37 @@ class _SplashWelcomeScreenState extends State<SplashWelcomeScreen> {
     });
   }
 
+  Future<void> _playSplashBasmala() async {
+    try {
+      await _splashPlayer.setAudioContext(
+        AudioContext(
+          android: const AudioContextAndroid(
+            isSpeakerphoneOn: false,
+            stayAwake: false,
+            contentType: AndroidContentType.music,
+            usageType: AndroidUsageType.media,
+            audioFocus: AndroidAudioFocus.gainTransientMayDuck,
+          ),
+          iOS: AudioContextIOS(
+            category: AVAudioSessionCategory.playback,
+            options: {AVAudioSessionOptions.mixWithOthers},
+          ),
+        ),
+      );
+      await _splashPlayer.setReleaseMode(ReleaseMode.stop);
+      await _splashPlayer
+          .play(UrlSource(_minshawiBasmalaUrl))
+          .timeout(const Duration(seconds: 4));
+    } catch (_) {
+      // تجاهل أي خطأ شبكة حتى لا يتأخر فتح التطبيق
+    }
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
+    unawaited(_splashPlayer.stop().catchError((_) {}));
+    unawaited(_splashPlayer.dispose().catchError((_) {}));
     super.dispose();
   }
 
@@ -414,16 +449,37 @@ class QuranRadioStation {
 
 const List<QuranRadioStation> fallbackQuranRadioStations = [
   QuranRadioStation(
+    name: 'إذاعة مشاري العفاسي',
+    reciter: 'بث مباشر • QuranGo',
+    streamUrl: 'https://backup.qurango.net/radio/mishary_alafasi',
+  ),
+  QuranRadioStation(
     name: 'إذاعة القرآن الكريم - القاهرة',
     reciter: 'بث مباشر • القاهرة (98.2 FM)',
     streamUrl: 'https://stream.radiojar.com/8s5u5tpdtwzuv',
   ),
   QuranRadioStation(
-    name: 'إذاعة مشاري العفاسي',
-    reciter: 'مشاري راشد العفاسي',
-    streamUrl: 'https://backup.qurango.net/radio/mishary_alafasi',
+    name: 'إذاعة عبد الباسط عبد الصمد',
+    reciter: 'بث مباشر • QuranGo',
+    streamUrl: 'https://backup.qurango.net/radio/abdulbasit_abdulsamad_mojawwad',
+  ),
+  QuranRadioStation(
+    name: 'إذاعة محمد صديق المنشاوي',
+    reciter: 'بث مباشر • QuranGo',
+    streamUrl: 'https://backup.qurango.net/radio/mohammed_siddiq_alminshawi',
+  ),
+  QuranRadioStation(
+    name: 'إذاعة محمود خليل الحصري',
+    reciter: 'بث مباشر • QuranGo',
+    streamUrl: 'https://backup.qurango.net/radio/mahmoud_khalil_alhussary',
   ),
 ];
+
+bool _isValidStreamUrl(String url) {
+  final uri = Uri.tryParse(url.trim());
+  if (uri == null || uri.host.isEmpty) return false;
+  return uri.scheme == 'https' || uri.scheme == 'http';
+}
 
 enum AdhkarArtKind {
   morningSun,
@@ -844,7 +900,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   int _readSurahsCount = 0;
   int _audioStopGeneration = 0;
 
-  // مواقيت الصلاة وإعدادات المؤذنين
   String _prayerCity = 'Cairo';
   String _prayerCountry = 'Egypt';
   Map<String, String> _prayerTimings = const {};
@@ -1123,10 +1178,10 @@ class _QuranFeedPageState extends State<QuranFeedPage>
 
     for (final p in prayerKeys) {
       final key = p.$1;
-      _prayerReminderEnabled[key] =
-          prefs.getBool('prayer_rem_$key') ?? (_prayerReminderEnabled[key] ?? true);
-      _prayerMuezzinIds[key] =
-          prefs.getString('prayer_muezzin_$key') ?? (_prayerMuezzinIds[key] ?? 'makkah');
+      _prayerReminderEnabled[key] = prefs.getBool('prayer_rem_$key') ??
+          (_prayerReminderEnabled[key] ?? true);
+      _prayerMuezzinIds[key] = prefs.getString('prayer_muezzin_$key') ??
+          (_prayerMuezzinIds[key] ?? 'makkah');
     }
     if (mounted) setState(() {});
     await _fetchPrayerTimings();
@@ -1982,7 +2037,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
               final map = item as Map<String, dynamic>;
               final url = (map['url'] ?? '').toString().trim();
               final name = (map['name'] ?? '').toString().trim();
-              if (url.isEmpty || name.isEmpty) return null;
+              if (!_isValidStreamUrl(url) || name.isEmpty) return null;
               return QuranRadioStation(
                 name: name,
                 reciter: 'بث مباشر • MP3Quran',
@@ -1993,10 +2048,12 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             .toList();
 
         if (radios.isNotEmpty && mounted) {
-          final cairoStation = fallbackQuranRadioStations.first;
+          final seenUrls = <String>{};
           final merged = <QuranRadioStation>[
-            cairoStation,
-            ...radios.where((r) => r.streamUrl != cairoStation.streamUrl),
+            for (final s in fallbackQuranRadioStations)
+              if (seenUrls.add(s.streamUrl)) s,
+            for (final r in radios)
+              if (seenUrls.add(r.streamUrl)) r,
           ];
           setState(() => _radioStations = merged);
         }
@@ -2010,6 +2067,18 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   Future<void> _playRadioStation(QuranRadioStation station) async {
     _isAdvancingQueue = false;
     _bindAudioCallbacks();
+
+    final candidates = <QuranRadioStation>[
+      if (_isValidStreamUrl(station.streamUrl)) station,
+      for (final s in _radioStations)
+        if (_isValidStreamUrl(s.streamUrl) && s.streamUrl != station.streamUrl)
+          s,
+      for (final s in fallbackQuranRadioStations)
+        if (_isValidStreamUrl(s.streamUrl) &&
+            !candidatesHasUrl(station.streamUrl, s.streamUrl))
+          s,
+    ];
+
     setState(() {
       _activePostId = null;
       _activePostIndex = null;
@@ -2019,43 +2088,55 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       _isAudioLoading = true;
     });
 
-    final stateSub = _audio.player.onPlayerStateChanged.listen((state) {
-      if (!mounted || _activeRadioTitle != station.name) return;
-      if (state == PlayerState.playing) {
-        setState(() => _isAudioLoading = false);
+    for (int i = 0; i < candidates.length; i++) {
+      final candidate = candidates[i];
+      if (!mounted || _activeRadioTitle == null) return;
+
+      if (i > 0) {
+        setState(() {
+          _activeRadioTitle = candidate.name;
+          _isAudioLoading = true;
+        });
       }
-    });
 
-    try {
-      await _audio
-          .playMedia(
-            url: station.streamUrl,
-            title: station.name,
-            artist: station.reciter,
-          )
-          .timeout(const Duration(seconds: 8));
+      try {
+        await _audio
+            .playMedia(
+              url: candidate.streamUrl,
+              title: candidate.name,
+              artist: candidate.reciter,
+            )
+            .timeout(const Duration(seconds: 12));
 
-      if (!mounted) return;
-      setState(() => _isAudioLoading = false);
-    } on TimeoutException {
-      unawaited(_stopAudio());
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'انتهت مهلة الاتصال بـ ${station.name}. جرّب محطة أخرى من القائمة.',
-          ),
-        ),
-      );
-    } catch (e) {
-      unawaited(_stopAudio());
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تعذر تشغيل ${station.name}: $e')),
-      );
-    } finally {
-      await stateSub.cancel();
+        if (!mounted) return;
+        setState(() => _isAudioLoading = false);
+        if (i > 0) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'تعذر تشغيل المحطة المختارة، تم التحويل تلقائياً إلى ${candidate.name}.',
+              ),
+            ),
+          );
+        }
+        return;
+      } catch (_) {}
     }
+
+    unawaited(_stopAudio());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'تعذر تشغيل جميع محطات الإذاعة حالياً. تحقق من الاتصال بالإنترنت.',
+        ),
+      ),
+    );
+  }
+
+  bool candidatesHasUrl(String selectedUrl, String fallbackUrl) {
+    if (selectedUrl == fallbackUrl) return true;
+    return _radioStations.any((s) => s.streamUrl == fallbackUrl);
   }
 
   void _openQuranRadioSheet() {
@@ -2065,7 +2146,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
 
     _showFacebookCenterDialog<void>(
       title: 'إذاعة القرآن الكريم',
-      subtitle: 'بث مباشر على مدار الساعة',
+      subtitle: 'بث مباشر مع محطات احتياطية',
       icon: Icons.radio_rounded,
       headerActions: [
         IconButton(
@@ -2363,6 +2444,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                       ),
                       child: Text(
                         '$completed/${group.items.length}',
+                        textDirection: TextDirection.ltr,
                         style: TextStyle(
                           color: group.accentColor,
                           fontWeight: FontWeight.bold,
@@ -2476,7 +2558,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                             const SizedBox(height: 12),
                             SizedBox(
                               width: double.infinity,
-                              height: 42,
+                              height: 52,
                               child: ElevatedButton(
                                 onPressed: isDone
                                     ? null
@@ -2492,9 +2574,18 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                                       ? readCardBorder
                                       : group.accentColor,
                                   foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
                                 ),
                                 child: Text(
-                                  isDone ? 'اكتمل (0)' : 'عداد القراءة: $rem',
+                                  isDone ? '0' : '$rem',
+                                  textDirection: TextDirection.ltr,
+                                  style: const TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w900,
+                                    height: 1.1,
+                                  ),
                                 ),
                               ),
                             ),
