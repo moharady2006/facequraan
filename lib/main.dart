@@ -873,6 +873,148 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     ),
   ];
 
+  /// نافذة منبثقة في وسط الشاشة بحركة تدريجية وتصميم مستوحى من فيسبوك.
+  Future<T?> _showFacebookCenterDialog<T>({
+    required String title,
+    required IconData icon,
+    required WidgetBuilder bodyBuilder,
+    String? subtitle,
+    List<Widget>? headerActions,
+    double maxWidth = 560,
+    double maxHeightFactor = 0.85,
+  }) {
+    return showGeneralDialog<T>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: title,
+      barrierColor: const Color(0xFF050505).withValues(alpha: 0.52),
+      transitionDuration: const Duration(milliseconds: 260),
+      pageBuilder: (ctx, _, __) {
+        final media = MediaQuery.of(ctx);
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: SafeArea(
+            child: Center(
+              child: Material(
+                color: Colors.transparent,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: maxWidth,
+                    maxHeight: media.size.height * maxHeightFactor,
+                  ),
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 16,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFD8DADF)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF050505).withValues(alpha: 0.18),
+                          blurRadius: 28,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF1877F2), Color(0xFF166FE5)],
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.18),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  icon,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 16.5,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                    if (subtitle != null)
+                                      Text(
+                                        subtitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.88,
+                                          ),
+                                          fontSize: 11.5,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              if (headerActions != null) ...headerActions,
+                              IconButton(
+                                onPressed: () => Navigator.of(ctx).pop(),
+                                style: IconButton.styleFrom(
+                                  backgroundColor:
+                                      Colors.white.withValues(alpha: 0.16),
+                                  foregroundColor: Colors.white,
+                                ),
+                                icon: const Icon(Icons.close, size: 20),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Flexible(child: bodyBuilder(ctx)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (_, animation, __, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
   GlobalKey _keyForPost(String postId) {
     return _postCardKeys.putIfAbsent(postId, () => GlobalKey());
   }
@@ -1027,145 +1169,107 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   void _openReadStatsSheet() {
     final stats = _computeReadingStats();
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: SafeArea(
-          child: SizedBox(
-            height: MediaQuery.of(ctx).size.height * 0.72,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.notifications_active_rounded,
-                        color: fbBlue,
-                      ),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          'ملخص القراءة',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            color: fbTextDark,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
+    _showFacebookCenterDialog<void>(
+      title: 'ملخص القراءة',
+      subtitle: 'متابعة الختمة والإنجاز اليومي',
+      icon: Icons.notifications_active_rounded,
+      bodyBuilder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _StatBox(
+                    label: 'السور المقروءة',
+                    value: toArabicIndicNumbers(stats.surahs.length),
+                    color: fbBlue,
                   ),
-                  const Divider(color: fbDivider),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _StatBox(
-                          label: 'السور المقروءة',
-                          value: toArabicIndicNumbers(stats.surahs.length),
-                          color: fbBlue,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _StatBox(
-                          label: 'عدد الصفحات',
-                          value: toArabicIndicNumbers(stats.pagesCount),
-                          color: readCardBorder,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _StatBox(
-                          label: 'عدد الأجزاء',
-                          value: toArabicIndicNumbers(stats.juzCount),
-                          color: const Color(0xFF0A3D8F),
-                        ),
-                      ),
-                    ],
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _StatBox(
+                    label: 'عدد الصفحات',
+                    value: toArabicIndicNumbers(stats.pagesCount),
+                    color: readCardBorder,
                   ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'السور التي تمت قراءتها:',
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                      color: fbTextDark,
-                    ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _StatBox(
+                    label: 'عدد الأجزاء',
+                    value: toArabicIndicNumbers(stats.juzCount),
+                    color: const Color(0xFF0A3D8F),
                   ),
-                  const SizedBox(height: 8),
-                  if (stats.surahs.isEmpty)
-                    const Expanded(
-                      child: Center(
-                        child: Text(
-                          'لم يتم تحديد أي صفحة كـ "قرئت" بعد.',
-                          style: TextStyle(color: fbTextGrey),
-                        ),
-                      ),
-                    )
-                  else ...[
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final s in stats.surahs)
-                          Chip(
-                            label: Text(
-                              s,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: readCardText,
-                              ),
-                            ),
-                            backgroundColor: readCardBg,
-                            side: const BorderSide(color: readCardBorder),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    const Divider(color: fbDivider),
-                    Expanded(
-                      child: ListView.separated(
-                        itemCount: stats.readPosts.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1),
-                        itemBuilder: (_, i) {
-                          final p = stats.readPosts[i];
-                          return ListTile(
-                            dense: true,
-                            leading: const Icon(
-                              Icons.check_circle_rounded,
-                              color: readCardBorder,
-                            ),
-                            title: Text(
-                              'صفحة ${toArabicIndicNumbers(p.pageNumber)} • ${p.surahsOnPage.join('، ')}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            subtitle: Text(
-                              'الجزء ${toArabicIndicNumbers(p.juzNumber)}',
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'السور التي تمت قراءتها:',
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w800,
+                color: fbTextDark,
               ),
             ),
-          ),
+            const SizedBox(height: 8),
+            if (stats.surahs.isEmpty)
+              const Expanded(
+                child: Center(
+                  child: Text(
+                    'لم يتم تحديد أي صفحة كـ "قرئت" بعد.',
+                    style: TextStyle(color: fbTextGrey),
+                  ),
+                ),
+              )
+            else ...[
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final s in stats.surahs)
+                    Chip(
+                      label: Text(
+                        s,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: readCardText,
+                        ),
+                      ),
+                      backgroundColor: readCardBg,
+                      side: const BorderSide(color: readCardBorder),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Divider(color: fbDivider),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: stats.readPosts.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (_, i) {
+                    final p = stats.readPosts[i];
+                    return ListTile(
+                      dense: true,
+                      leading: const Icon(
+                        Icons.check_circle_rounded,
+                        color: readCardBorder,
+                      ),
+                      title: Text(
+                        'صفحة ${toArabicIndicNumbers(p.pageNumber)} • ${p.surahsOnPage.join('، ')}',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        'الجزء ${toArabicIndicNumbers(p.juzNumber)}',
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -1174,165 +1278,151 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   void _openAppAboutSheet() {
     const email = 'moharady2006@gmail.com';
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const _AppBrandLogoAvatar(radius: 21),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'عن تطبيق Facequran',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                              color: fbTextDark,
-                            ),
-                          ),
-                          Text(
-                            'Facequran • صدقة جارية ومجانية',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: fbTextGrey,
-                            ),
-                          ),
-                        ],
+    _showFacebookCenterDialog<void>(
+      title: 'عن تطبيق Facequran',
+      subtitle: 'صدقة جارية ومجانية',
+      icon: Icons.info_outline_rounded,
+      bodyBuilder: (ctx) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(
+                height: 165,
+                width: double.infinity,
+                child: Image.asset(
+                  'lib/assets/app_logo.png',
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) {
+                    if (_cachedUserPhotoProvider != null) {
+                      return Image(
+                        image: _cachedUserPhotoProvider!,
+                        fit: BoxFit.cover,
+                      );
+                    }
+                    return Container(
+                      color: const Color(0xFFE7F3FF),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.menu_book_rounded,
+                        size: 56,
+                        color: fbBlue,
                       ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
+                    );
+                  },
                 ),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF7F9FC),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: fbDivider),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF7F9FC),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: fbDivider),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'هذا التطبيق (Facequran) تطبيق مجاني خالص لوجه الله تعالى، ومسموح لجميع المسلمين استخدامه ونشره والانتفاع به.',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      height: 1.8,
+                      fontWeight: FontWeight.w700,
+                      color: fbTextDark,
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 12),
+                  const Divider(color: fbDivider),
+                  const SizedBox(height: 10),
+                  const Row(
                     children: [
-                      const Text(
-                        'هذا التطبيق (Facequran) تطبيق مجاني خالص لوجه الله تعالى، ومسموح لجميع المسلمين استخدامه ونشره والانتفاع به.',
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          height: 1.8,
-                          fontWeight: FontWeight.w700,
-                          color: fbTextDark,
-                        ),
+                      Icon(
+                        Icons.volunteer_activism_outlined,
+                        size: 18,
+                        color: readCardBorder,
                       ),
-                      const SizedBox(height: 12),
-                      const Divider(color: fbDivider),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: const [
-                          Icon(
-                            Icons.volunteer_activism_outlined,
-                            size: 18,
-                            color: readCardBorder,
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'تصميم وتطوير: العبد الفقير إلى الله محمد راضي أحمد',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: readCardText,
                           ),
-                          SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'تصميم وتطوير: العبد الفقير إلى الله محمد راضي أحمد',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: readCardText,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'ومن يريد اقتراح إضافة أو تعديل فليراسلنا على البريد الإلكتروني:',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: fbTextGrey,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: fbBlue.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.email_outlined,
-                              size: 18,
-                              color: fbBlue,
-                            ),
-                            const SizedBox(width: 8),
-                            const Expanded(
-                              child: SelectableText(
-                                email,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: fbBlue,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'نسخ البريد الإلكتروني',
-                              icon: const Icon(
-                                Icons.copy_rounded,
-                                size: 19,
-                                color: fbBlue,
-                              ),
-                              onPressed: () async {
-                                await Clipboard.setData(
-                                  const ClipboardData(text: email),
-                                );
-                                if (!ctx.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('تم نسخ البريد الإلكتروني'),
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
                         ),
                       ),
                     ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  const Text(
+                    'ومن يريد اقتراح إضافة أو تعديل فليراسلنا على البريد الإلكتروني:',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: fbTextGrey,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: fbBlue.withValues(alpha: 0.35)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.email_outlined,
+                          size: 18,
+                          color: fbBlue,
+                        ),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: SelectableText(
+                            email,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: fbBlue,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'نسخ البريد الإلكتروني',
+                          icon: const Icon(
+                            Icons.copy_rounded,
+                            size: 19,
+                            color: fbBlue,
+                          ),
+                          onPressed: () async {
+                            await Clipboard.setData(
+                              const ClipboardData(text: email),
+                            );
+                            if (!ctx.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('تم نسخ البريد الإلكتروني'),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -1344,14 +1434,11 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     final emailCtrl = TextEditingController(text: _userEmail);
     String? tempPhotoB64 = _userPhotoBase64;
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => StatefulBuilder(
+    _showFacebookCenterDialog<void>(
+      title: 'معلومات تسجيل بياناتي',
+      subtitle: 'الملف الشخصي في Facequran',
+      icon: Icons.person_outline_rounded,
+      bodyBuilder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           ImageProvider? imageProvider;
           if (tempPhotoB64 != null) {
@@ -1378,139 +1465,119 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             }
           }
 
-          return Directionality(
-            textDirection: TextDirection.rtl,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                MediaQuery.of(ctx).viewInsets.bottom + 16,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              MediaQuery.of(ctx).viewInsets.bottom + 16,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Stack(
                       children: [
-                        const Icon(Icons.person_outline, color: fbBlue),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'معلومات تسجيل بياناتي',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                              color: fbTextDark,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          icon: const Icon(Icons.close),
-                        ),
-                      ],
-                    ),
-                    const Divider(),
-                    const SizedBox(height: 10),
-                    Center(
-                      child: Stack(
-                        children: [
-                          CircleAvatar(
-                            radius: 46,
-                            backgroundColor: const Color(0xFFE7F3FF),
-                            backgroundImage: imageProvider,
-                            child: imageProvider == null
-                                ? const Icon(
-                                    Icons.person,
-                                    size: 44,
-                                    color: fbBlue,
-                                  )
-                                : null,
-                          ),
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: InkWell(
-                              onTap: pickImage,
-                              child: Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: const BoxDecoration(
+                        CircleAvatar(
+                          radius: 46,
+                          backgroundColor: const Color(0xFFE7F3FF),
+                          backgroundImage: imageProvider,
+                          child: imageProvider == null
+                              ? const Icon(
+                                  Icons.person,
+                                  size: 44,
                                   color: fbBlue,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.camera_alt,
-                                  size: 16,
-                                  color: Colors.white,
-                                ),
+                                )
+                              : null,
+                        ),
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: InkWell(
+                            onTap: pickImage,
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: const BoxDecoration(
+                                color: fbBlue,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.camera_alt,
+                                size: 16,
+                                color: Colors.white,
                               ),
                             ),
                           ),
-                        ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: firstCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'الاسم الأول',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.badge_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: lastCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'اسم العائلة',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.badge_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: emailCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'البريد الإلكتروني',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.email_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: fbBlue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: firstCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'الاسم الأول',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.badge_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: lastCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'اسم العائلة',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.badge_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: emailCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'البريد الإلكتروني',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.email_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: fbBlue,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      onPressed: () async {
-                        final f = firstCtrl.text.trim();
-                        final l = lastCtrl.text.trim();
-                        final e = emailCtrl.text.trim();
-                        if (f.isEmpty) {
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            const SnackBar(
-                              content: Text('الرجاء إدخال الاسم الأول'),
-                            ),
-                          );
-                          return;
-                        }
-                        await _saveUserProfile(f, l, e, tempPhotoB64);
-                        if (!ctx.mounted) return;
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
+                    onPressed: () async {
+                      final f = firstCtrl.text.trim();
+                      final l = lastCtrl.text.trim();
+                      final e = emailCtrl.text.trim();
+                      if (f.isEmpty) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
                           const SnackBar(
-                            content: Text('تم حفظ بيانات الحساب بنجاح'),
+                            content: Text('الرجاء إدخال الاسم الأول'),
                           ),
                         );
-                      },
-                      child: const Text('حفظ التعديلات'),
+                        return;
+                      }
+                      await _saveUserProfile(f, l, e, tempPhotoB64);
+                      if (!ctx.mounted) return;
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('تم حفظ بيانات الحساب بنجاح'),
+                        ),
+                      );
+                    },
+                    child: const Text(
+                      'حفظ التعديلات',
+                      style: TextStyle(fontWeight: FontWeight.w800),
                     ),
-                    const SizedBox(height: 8),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           );
@@ -1631,114 +1698,79 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       unawaited(_fetchLiveRadioStations());
     }
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Directionality(
-          textDirection: TextDirection.rtl,
-          child: SafeArea(
-            child: SizedBox(
-              height: MediaQuery.of(ctx).size.height * 0.68,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.radio_rounded, color: fbBlue),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'إذاعة القرآن الكريم',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                              color: fbTextDark,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'تحديث المحطات',
-                          onPressed: _loadingRadios
-                              ? null
-                              : () async {
-                                  await _fetchLiveRadioStations();
-                                  setModalState(() {});
-                                },
-                          icon: _loadingRadios
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.refresh),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          icon: const Icon(Icons.close),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1, color: fbDivider),
-                  Expanded(
-                    child: ListView.separated(
-                      padding: const EdgeInsets.all(12),
-                      itemCount: _radioStations.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) {
-                        final station = _radioStations[i];
-                        final isPlaying = _activeRadioTitle == station.name;
-                        return Card(
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor:
-                                  isPlaying ? fbBlue : const Color(0xFFE7F3FF),
-                              child: Icon(
-                                isPlaying
-                                    ? Icons.volume_up_rounded
-                                    : Icons.radio_rounded,
-                                color: isPlaying ? Colors.white : fbBlue,
-                              ),
-                            ),
-                            title: Text(
-                              station.name,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            subtitle: Text(station.reciter),
-                            trailing: IconButton(
-                              icon: Icon(
-                                isPlaying
-                                    ? Icons.stop_circle
-                                    : Icons.play_circle_fill,
-                                color: isPlaying ? Colors.red : fbBlue,
-                              ),
-                              onPressed: () {
-                                if (isPlaying) {
-                                  unawaited(_stopAudio());
-                                } else {
-                                  unawaited(_playRadioStation(station));
-                                }
-                                setModalState(() {});
-                              },
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    _showFacebookCenterDialog<void>(
+      title: 'إذاعة القرآن الكريم',
+      subtitle: 'بث مباشر على مدار الساعة',
+      icon: Icons.radio_rounded,
+      headerActions: [
+        IconButton(
+          tooltip: 'تحديث المحطات',
+          onPressed: _loadingRadios ? null : () => unawaited(_fetchLiveRadioStations()),
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.white.withValues(alpha: 0.16),
+            foregroundColor: Colors.white,
           ),
+          icon: _loadingRadios
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Icon(Icons.refresh, size: 20),
+        ),
+      ],
+      bodyBuilder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => ListView.separated(
+          padding: const EdgeInsets.all(12),
+          itemCount: _radioStations.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (_, i) {
+            final station = _radioStations[i];
+            final isPlaying = _activeRadioTitle == station.name;
+            return Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  color: isPlaying ? fbBlue : const Color(0xFFD8DADF),
+                ),
+              ),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor:
+                      isPlaying ? fbBlue : const Color(0xFFE7F3FF),
+                  child: Icon(
+                    isPlaying
+                        ? Icons.volume_up_rounded
+                        : Icons.radio_rounded,
+                    color: isPlaying ? Colors.white : fbBlue,
+                  ),
+                ),
+                title: Text(
+                  station.name,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(station.reciter),
+                trailing: IconButton(
+                  icon: Icon(
+                    isPlaying ? Icons.stop_circle : Icons.play_circle_fill,
+                    color: isPlaying ? Colors.red : fbBlue,
+                  ),
+                  onPressed: () {
+                    if (isPlaying) {
+                      unawaited(_stopAudio());
+                    } else {
+                      unawaited(_playRadioStation(station));
+                    }
+                    setModalState(() {});
+                  },
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -1826,392 +1858,287 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     final stories = [...prophetStoriesAudio]
       ..sort((a, b) => a.order.compareTo(b.order));
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Directionality(
-          textDirection: TextDirection.rtl,
-          child: SafeArea(
-            child: SizedBox(
-              height: MediaQuery.of(ctx).size.height * 0.78,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.headphones_rounded, color: fbBlue),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'قصص الأنبياء صوتياً',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                              color: fbTextDark,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            if (_activeStoryTitle != null) {
-                              unawaited(_stopAudio());
-                            }
-                          },
-                          icon: const Icon(Icons.close),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1, color: fbDivider),
-                  Expanded(
-                    child: ListView.separated(
-                      padding: const EdgeInsets.all(12),
-                      itemCount: stories.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) {
-                        final story = stories[i];
-                        final isPlaying = _activeStoryTitle == story.prophetName;
-                        return Card(
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor:
-                                  isPlaying ? fbBlue : const Color(0xFFE7F3FF),
-                              child: Icon(
-                                isPlaying
-                                    ? Icons.volume_up_rounded
-                                    : Icons.play_arrow_rounded,
-                                color: isPlaying ? Colors.white : fbBlue,
-                              ),
-                            ),
-                            title: Text(
-                              story.prophetName,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            subtitle: Text(
-                              '${story.episodeTitle}\n${story.summary}\n${story.narratorName} • ${story.sourceName}',
-                            ),
-                            isThreeLine: true,
-                            trailing: IconButton(
-                              icon: Icon(
-                                isPlaying
-                                    ? Icons.stop_circle
-                                    : Icons.headphones,
-                                color: isPlaying
-                                    ? Colors.red
-                                    : (story.isPlayable ? fbBlue : Colors.grey),
-                              ),
-                              onPressed: () {
-                                if (isPlaying) {
-                                  unawaited(_stopAudio());
-                                } else {
-                                  unawaited(_playProphetStoryAudio(story));
-                                }
-                                setModalState(() {});
-                              },
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
+    _showFacebookCenterDialog<void>(
+      title: 'قصص الأنبياء صوتياً',
+      subtitle: 'استماع وتدبر',
+      icon: Icons.headphones_rounded,
+      bodyBuilder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => ListView.separated(
+          padding: const EdgeInsets.all(12),
+          itemCount: stories.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (_, i) {
+            final story = stories[i];
+            final isPlaying = _activeStoryTitle == story.prophetName;
+            return Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  color: isPlaying ? fbBlue : const Color(0xFFD8DADF),
+                ),
               ),
-            ),
-          ),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor:
+                      isPlaying ? fbBlue : const Color(0xFFE7F3FF),
+                  child: Icon(
+                    isPlaying
+                        ? Icons.volume_up_rounded
+                        : Icons.play_arrow_rounded,
+                    color: isPlaying ? Colors.white : fbBlue,
+                  ),
+                ),
+                title: Text(
+                  story.prophetName,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(
+                  '${story.episodeTitle}\n${story.summary}\n${story.narratorName} • ${story.sourceName}',
+                ),
+                isThreeLine: true,
+                trailing: IconButton(
+                  icon: Icon(
+                    isPlaying ? Icons.stop_circle : Icons.headphones,
+                    color: isPlaying
+                        ? Colors.red
+                        : (story.isPlayable ? fbBlue : Colors.grey),
+                  ),
+                  onPressed: () {
+                    if (isPlaying) {
+                      unawaited(_stopAudio());
+                    } else {
+                      unawaited(_playProphetStoryAudio(story));
+                    }
+                    setModalState(() {});
+                  },
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
   }
 
   void _openAdhkarPickerSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
+    _showFacebookCenterDialog<void>(
+      title: 'جميع الأذكار',
+      subtitle: 'حصن المسلم اليومي',
+      icon: Icons.auto_stories_rounded,
+      bodyBuilder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+        child: ListView.separated(
+          shrinkWrap: true,
+          itemCount: _adhkarGroups.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (_, i) {
+            final group = _adhkarGroups[i];
+            final completed = List.generate(group.items.length, (idx) {
+              final rem = _adhkarRemaining['${group.prefix}_$idx'] ??
+                  group.items[idx].targetCount;
+              return rem == 0 ? 1 : 0;
+            }).fold(0, (a, b) => a + b);
+
+            return InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                Navigator.pop(ctx);
+                _openAdhkarStory(group);
+              },
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF7F9FC),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: group.accentColor.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: Row(
                   children: [
-                    const Icon(Icons.auto_stories_rounded, color: fbBlue),
-                    const SizedBox(width: 8),
-                    const Expanded(
+                    AdhkarIllustrationBadge(
+                      kind: group.artKind,
+                      accentColor: group.accentColor,
+                      size: 54,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            group.title,
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: fbTextDark,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            group.subtitle,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: fbTextGrey,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: group.accentColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
                       child: Text(
-                        'جميع الأذكار',
+                        '$completed/${group.items.length}',
                         style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                          color: fbTextDark,
+                          color: group.accentColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12.5,
                         ),
                       ),
                     ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      icon: const Icon(Icons.close),
-                    ),
                   ],
                 ),
-                const Divider(color: fbDivider),
-                const SizedBox(height: 6),
-                Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: _adhkarGroups.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) {
-                      final group = _adhkarGroups[i];
-                      final completed = List.generate(group.items.length, (idx) {
-                        final rem = _adhkarRemaining['${group.prefix}_$idx'] ??
-                            group.items[idx].targetCount;
-                        return rem == 0 ? 1 : 0;
-                      }).fold(0, (a, b) => a + b);
-
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          _openAdhkarStory(group);
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF7F9FC),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: group.accentColor.withValues(alpha: 0.25),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              AdhkarIllustrationBadge(
-                                kind: group.artKind,
-                                accentColor: group.accentColor,
-                                size: 54,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      group.title,
-                                      style: const TextStyle(
-                                        fontSize: 15.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: fbTextDark,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      group.subtitle,
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        color: fbTextGrey,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: group.accentColor.withValues(
-                                    alpha: 0.12,
-                                  ),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  '$completed/${group.items.length}',
-                                  style: TextStyle(
-                                    color: group.accentColor,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
       ),
     );
   }
 
   void _openAdhkarStory(AdhkarGroupSpec group) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => StatefulBuilder(
+    final items = group.items;
+    final completedInitial = List.generate(items.length, (i) {
+      final rem =
+          _adhkarRemaining['${group.prefix}_$i'] ?? items[i].targetCount;
+      return rem == 0 ? 1 : 0;
+    }).fold(0, (a, b) => a + b);
+
+    _showFacebookCenterDialog<void>(
+      title: group.title,
+      subtitle: '${group.subtitle} • $completedInitial/${items.length}',
+      icon: Icons.auto_stories_rounded,
+      bodyBuilder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
-          final items = group.items;
-          final completed = List.generate(items.length, (i) {
-            final rem = _adhkarRemaining['${group.prefix}_$i'] ??
-                items[i].targetCount;
-            return rem == 0 ? 1 : 0;
-          }).fold(0, (a, b) => a + b);
-
-          return Directionality(
-            textDirection: TextDirection.rtl,
-            child: SafeArea(
-              child: SizedBox(
-                height: MediaQuery.of(ctx).size.height * 0.82,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          AdhkarIllustrationBadge(
-                            kind: group.artKind,
-                            accentColor: group.accentColor,
-                            size: 46,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              '${group.title} ($completed/${items.length})',
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: group.accentColor,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () {
-                              setState(() {
-                                for (int i = 0; i < items.length; i++) {
-                                  _adhkarRemaining['${group.prefix}_$i'] =
-                                      items[i].targetCount;
-                                }
-                              });
-                              unawaited(_persistAdhkarCounters());
-                              setModalState(() {});
-                            },
-                            icon: const Icon(Icons.refresh),
-                          ),
-                          IconButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            icon: const Icon(Icons.close),
-                          ),
-                        ],
-                      ),
-                      const Divider(color: fbDivider),
-                      Expanded(
-                        child: ListView.separated(
-                          itemCount: items.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (_, i) {
-                            final item = items[i];
-                            final key = '${group.prefix}_$i';
-                            final rem =
-                                _adhkarRemaining[key] ?? item.targetCount;
-                            final isDone = rem == 0;
-
-                            return Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: isDone
-                                    ? readCardBg
-                                    : const Color(0xFFF7F9FC),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: isDone
-                                      ? readCardBorder
-                                      : group.accentColor.withValues(
-                                          alpha: 0.35,
-                                        ),
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${item.title} • ${item.countLabel}',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: isDone
-                                          ? readCardBorder
-                                          : group.accentColor,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    item.text,
-                                    style: const TextStyle(
-                                      fontSize: 17,
-                                      height: 1.85,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    height: 42,
-                                    child: ElevatedButton(
-                                      onPressed: isDone
-                                          ? null
-                                          : () {
-                                              setState(() {
-                                                _adhkarRemaining[key] = rem - 1;
-                                              });
-                                              unawaited(_persistAdhkarCounters());
-                                              setModalState(() {});
-                                            },
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: isDone
-                                            ? readCardBorder
-                                            : group.accentColor,
-                                        foregroundColor: Colors.white,
-                                      ),
-                                      child: Text(
-                                        isDone
-                                            ? 'اكتمل (0)'
-                                            : 'عداد القراءة: $rem',
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
+          return Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    AdhkarIllustrationBadge(
+                      kind: group.artKind,
+                      accentColor: group.accentColor,
+                      size: 42,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        group.subtitle,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: group.accentColor,
                         ),
                       ),
-                    ],
+                    ),
+                    TextButton.icon(
+                      onPressed: () {
+                        setState(() {
+                          for (int i = 0; i < items.length; i++) {
+                            _adhkarRemaining['${group.prefix}_$i'] =
+                                items[i].targetCount;
+                          }
+                        });
+                        unawaited(_persistAdhkarCounters());
+                        setModalState(() {});
+                      },
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('إعادة'),
+                    ),
+                  ],
+                ),
+                const Divider(color: fbDivider),
+                Expanded(
+                  child: ListView.separated(
+                    itemCount: items.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (_, i) {
+                      final item = items[i];
+                      final key = '${group.prefix}_$i';
+                      final rem = _adhkarRemaining[key] ?? item.targetCount;
+                      final isDone = rem == 0;
+
+                      return Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: isDone ? readCardBg : const Color(0xFFF7F9FC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isDone
+                                ? readCardBorder
+                                : group.accentColor.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${item.title} • ${item.countLabel}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: isDone
+                                    ? readCardBorder
+                                    : group.accentColor,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              item.text,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                height: 1.85,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 42,
+                              child: ElevatedButton(
+                                onPressed: isDone
+                                    ? null
+                                    : () {
+                                        setState(() {
+                                          _adhkarRemaining[key] = rem - 1;
+                                        });
+                                        unawaited(_persistAdhkarCounters());
+                                        setModalState(() {});
+                                      },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: isDone
+                                      ? readCardBorder
+                                      : group.accentColor,
+                                  foregroundColor: Colors.white,
+                                ),
+                                child: Text(
+                                  isDone ? 'اكتمل (0)' : 'عداد القراءة: $rem',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ),
-              ),
+              ],
             ),
           );
         },
@@ -2265,17 +2192,23 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       _isIndexSheetOpen = true;
     });
 
-    showModalBottomSheet<int?>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (_) => _QuranIndexSheet(
+    _showFacebookCenterDialog<int?>(
+      title: 'فهرس المصحف (114 سورة)',
+      subtitle: 'ابحث باسم السورة أو رقمها',
+      icon: Icons.menu_book_rounded,
+      headerActions: [
+        if (_pinnedStartSurahNumber != null)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(-1),
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            child: const Text('الترتيب الأصلي'),
+          ),
+      ],
+      bodyBuilder: (ctx) => _QuranIndexSheet(
         surahIndex: _surahIndex,
         allPosts: _allPosts,
         selectedSurahNumber: _pinnedStartSurahNumber,
+        onSelect: (val) => Navigator.of(ctx).pop(val),
       ),
     ).then((selectedSurah) {
       if (!mounted) return;
@@ -2488,31 +2421,71 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     }
 
     if (!mounted) return;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      builder: (_) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              'التفسير الميسر • صفحة ${post.pageNumber} (الجزء ${post.juzNumber})',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
-            ),
-            const Divider(),
-            for (final a in post.ayahs)
-              if (_tafsirCache[a.surahNumber] != null &&
-                  a.numberInSurah - 1 < _tafsirCache[a.surahNumber]!.length)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Text(
-                    '${a.surahName} (${a.numberInSurah}): ${_tafsirCache[a.surahNumber]![a.numberInSurah - 1]['text']}',
-                    style: const TextStyle(fontSize: 15.5, height: 1.7),
-                  ),
+    _showFacebookCenterDialog<void>(
+      title: 'التفسير الميسر',
+      subtitle: 'صفحة ${post.pageNumber} • الجزء ${post.juzNumber}',
+      icon: Icons.chat_bubble_outline_rounded,
+      bodyBuilder: (_) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          for (final a in post.ayahs)
+            if (_tafsirCache[a.surahNumber] != null &&
+                a.numberInSurah - 1 < _tafsirCache[a.surahNumber]!.length)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  '${a.surahName} (${a.numberInSurah}): ${_tafsirCache[a.surahNumber]![a.numberInSurah - 1]['text']}',
+                  style: const TextStyle(fontSize: 15.5, height: 1.7),
                 ),
-          ],
-        ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  void _openReciterCenterDialog(QuranPost post, int postIndex) {
+    _showFacebookCenterDialog<void>(
+      title: 'اختر القارئ للتلاوة',
+      subtitle: 'سورة ${post.surahName} • صفحة ${post.pageNumber}',
+      icon: Icons.record_voice_over_rounded,
+      maxWidth: 460,
+      bodyBuilder: (ctx) => ListView.separated(
+        padding: const EdgeInsets.all(12),
+        itemCount: quranReciters.length,
+        separatorBuilder: (_, __) => const Divider(height: 1),
+        itemBuilder: (_, i) {
+          final r = quranReciters[i];
+          final selected = _selectedReciter.id == r.id;
+          return ListTile(
+            selected: selected,
+            selectedTileColor: const Color(0xFFE7F3FF),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+            leading: Icon(
+              selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+              color: selected ? fbBlue : fbTextGrey,
+            ),
+            title: Text(
+              r.nameAr,
+              style: TextStyle(
+                fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
+                color: fbTextDark,
+              ),
+            ),
+            onTap: () {
+              Navigator.of(ctx).pop();
+              setState(() => _selectedReciter = r);
+              if (_activePostId == post.id && _isAdvancingQueue) {
+                unawaited(_playCurrentQueuedAyah(post));
+              } else {
+                unawaited(_jumpToPostIndex(postIndex));
+              }
+            },
+          );
+        },
       ),
     );
   }
@@ -3095,63 +3068,12 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   }
 
   Widget _buildPostReciterMenu(QuranPost post, int postIndex) {
-    return PopupMenuButton<String>(
+    return IconButton(
       tooltip: 'اختيار القارئ',
       padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(),
       icon: const Icon(Icons.more_horiz, color: fbTextGrey, size: 22),
-      onSelected: (reciterId) {
-        final chosen = quranReciters.firstWhere(
-          (r) => r.id == reciterId,
-          orElse: () => quranReciters.first,
-        );
-        setState(() => _selectedReciter = chosen);
-        if (_activePostId == post.id && _isAdvancingQueue) {
-          unawaited(_playCurrentQueuedAyah(post));
-        } else {
-          unawaited(_jumpToPostIndex(postIndex));
-        }
-      },
-      itemBuilder: (_) => [
-        const PopupMenuItem<String>(
-          enabled: false,
-          child: Text(
-            'اختر القارئ للتلاوة',
-            style: TextStyle(
-              fontWeight: FontWeight.w900,
-              color: fbBlue,
-              fontSize: 13,
-            ),
-          ),
-        ),
-        const PopupMenuDivider(),
-        for (final r in quranReciters)
-          PopupMenuItem<String>(
-            value: r.id,
-            child: Row(
-              children: [
-                Icon(
-                  _selectedReciter.id == r.id
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  size: 18,
-                  color: _selectedReciter.id == r.id ? fbBlue : fbTextGrey,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    r.nameAr,
-                    style: TextStyle(
-                      fontWeight: _selectedReciter.id == r.id
-                          ? FontWeight.w800
-                          : FontWeight.w500,
-                      color: fbTextDark,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
+      onPressed: () => _openReciterCenterDialog(post, postIndex),
     );
   }
 
@@ -3701,11 +3623,13 @@ class _QuranIndexSheet extends StatefulWidget {
   final List<MapEntry<int, String>> surahIndex;
   final List<QuranPost> allPosts;
   final int? selectedSurahNumber;
+  final ValueChanged<int?> onSelect;
 
   const _QuranIndexSheet({
     required this.surahIndex,
     required this.allPosts,
     required this.selectedSurahNumber,
+    required this.onSelect,
   });
 
   @override
@@ -3715,7 +3639,6 @@ class _QuranIndexSheet extends StatefulWidget {
 class _QuranIndexSheetState extends State<_QuranIndexSheet> {
   static const fbBlue = Color(0xFF1877F2);
   static const fbBg = Color(0xFFF0F2F5);
-  static const fbTextDark = Color(0xFF050505);
   static const fbDivider = Color(0xFFCED0D4);
   static const readCardBorder = Color(0xFF2E7D32);
 
@@ -3737,12 +3660,6 @@ class _QuranIndexSheetState extends State<_QuranIndexSheet> {
     super.dispose();
   }
 
-  void _closeWithResult(int? value) {
-    _focusNode.unfocus();
-    FocusManager.instance.primaryFocus?.unfocus();
-    Navigator.of(context).pop(value);
-  }
-
   @override
   Widget build(BuildContext context) {
     final raw = _searchCtrl.text.trim();
@@ -3755,107 +3672,73 @@ class _QuranIndexSheetState extends State<_QuranIndexSheet> {
           entry.key.toString() == numQ;
     }).toList();
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: SafeArea(
-        child: SizedBox(
-          height: MediaQuery.of(context).size.height * 0.78,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                child: Row(
-                  children: [
-                    const Icon(Icons.menu_book_rounded, color: fbBlue),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'فهرس المصحف (114 سورة)',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                          color: fbTextDark,
-                        ),
-                      ),
-                    ),
-                    if (widget.selectedSurahNumber != null)
-                      TextButton(
-                        onPressed: () => _closeWithResult(-1),
-                        child: const Text('الترتيب الأصلي'),
-                      ),
-                    IconButton(
-                      onPressed: () => _closeWithResult(null),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+          child: TextField(
+            controller: _searchCtrl,
+            focusNode: _focusNode,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'ابحث باسم السورة أو رقمها...',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: fbBg,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: BorderSide.none,
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: TextField(
-                  controller: _searchCtrl,
-                  focusNode: _focusNode,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: 'ابحث باسم السورة أو رقمها...',
-                    prefixIcon: const Icon(Icons.search),
-                    filled: true,
-                    fillColor: fbBg,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide.none,
+            ),
+          ),
+        ),
+        const Divider(height: 1, color: fbDivider),
+        Expanded(
+          child: ListView.separated(
+            itemCount: items.length,
+            separatorBuilder: (_, __) =>
+                const Divider(height: 1, color: fbDivider),
+            itemBuilder: (_, i) {
+              final entry = items[i];
+              final firstPost = widget.allPosts.firstWhere(
+                (p) => p.surahNumber == entry.key,
+                orElse: () => widget.allPosts.first,
+              );
+              final selected = widget.selectedSurahNumber == entry.key;
+              return ListTile(
+                selected: selected,
+                selectedTileColor: const Color(0xFFE7F3FF),
+                leading: CircleAvatar(
+                  backgroundColor:
+                      selected ? fbBlue : const Color(0xFFE8F5E9),
+                  child: Text(
+                    '${entry.key}',
+                    style: TextStyle(
+                      color: selected ? Colors.white : readCardBorder,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              const Divider(height: 1, color: fbDivider),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: items.length,
-                  separatorBuilder: (_, __) =>
-                      const Divider(height: 1, color: fbDivider),
-                  itemBuilder: (_, i) {
-                    final entry = items[i];
-                    final firstPost = widget.allPosts.firstWhere(
-                      (p) => p.surahNumber == entry.key,
-                      orElse: () => widget.allPosts.first,
-                    );
-                    final selected = widget.selectedSurahNumber == entry.key;
-                    return ListTile(
-                      selected: selected,
-                      selectedTileColor: const Color(0xFFE7F3FF),
-                      leading: CircleAvatar(
-                        backgroundColor:
-                            selected ? fbBlue : const Color(0xFFE8F5E9),
-                        child: Text(
-                          '${entry.key}',
-                          style: TextStyle(
-                            color: selected ? Colors.white : readCardBorder,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      title: Text(
-                        entry.value,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text(
-                        '${firstPost.revelationType} • تبدأ من صفحة ${firstPost.pageNumber} • الجزء ${firstPost.juzNumber}',
-                      ),
-                      trailing: const Icon(
-                        Icons.north_west_rounded,
-                        color: fbBlue,
-                      ),
-                      onTap: () => _closeWithResult(entry.key),
-                    );
-                  },
+                title: Text(
+                  entry.value,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-              ),
-            ],
+                subtitle: Text(
+                  '${firstPost.revelationType} • تبدأ من صفحة ${firstPost.pageNumber} • الجزء ${firstPost.juzNumber}',
+                ),
+                trailing: const Icon(
+                  Icons.north_west_rounded,
+                  color: fbBlue,
+                ),
+                onTap: () {
+                  _focusNode.unfocus();
+                  widget.onSelect(entry.key);
+                },
+              );
+            },
           ),
         ),
-      ),
+      ],
     );
   }
 }
