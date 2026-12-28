@@ -143,19 +143,28 @@ class QuranBackgroundAudioHandler extends BaseAudioHandler with SeekHandler {
     playbackState.add(
       playbackState.value.copyWith(
         controls: const [],
+        systemActions: const {},
         processingState: AudioProcessingState.idle,
         playing: false,
       ),
     );
+    mediaItem.add(null);
+
     final cb = onStopCallback;
     onStopCallback = null;
     cb?.call();
 
-    unawaited(_player.stop().catchError((_) {}));
-    unawaited(super.stop().catchError((_) {}));
+    try {
+      await _player.stop();
+    } catch (_) {}
+
+    await super.stop();
   }
 
-  Future<void> disposeHandler() async => _player.dispose();
+  Future<void> disposeHandler() async {
+    mediaItem.add(null);
+    await _player.dispose();
+  }
 }
 
 class FaceQuranApp extends StatelessWidget {
@@ -438,16 +447,18 @@ class IbtihalTrack {
   final String id;
   final String title;
   final String reciter;
-  final String archiveIdentifier;
+  final List<String> archiveIdentifiers;
   final int trackIndex;
+  final String searchQuery;
   final String directUrl;
 
   const IbtihalTrack({
     required this.id,
     required this.title,
     this.reciter = 'الشيخ سيد النقشبندي',
-    required this.archiveIdentifier,
+    required this.archiveIdentifiers,
     this.trackIndex = 0,
+    required this.searchQuery,
     this.directUrl = '',
   });
 }
@@ -456,50 +467,84 @@ const List<IbtihalTrack> naqshbandiIbtihalat = [
   IbtihalTrack(
     id: 'mawlaya',
     title: 'مولاي إني ببابك',
-    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    archiveIdentifiers: [
+      'Naqshbandi_Mawlaya',
+      'Sayed_Naqshbandi',
+      'naqshbandi-ibtihalat',
+    ],
     trackIndex: 0,
+    searchQuery: 'Naqshbandi Mawlaya',
   ),
   IbtihalTrack(
     id: 'nafsi_tashku',
     title: 'نفسي تشكو',
-    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    archiveIdentifiers: [
+      'Sayed_Naqshbandi',
+      'naqshbandi-ibtihalat',
+      'Sama3almelouk_yahoo_20160525',
+    ],
     trackIndex: 1,
+    searchQuery: 'Naqshbandi nafsi',
   ),
   IbtihalTrack(
     id: 'ya_rabbi',
     title: 'يا رب إن عظمت ذنوبي',
-    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    archiveIdentifiers: [
+      'Sayed_Naqshbandi',
+      'naqshbandi-ibtihalat',
+    ],
     trackIndex: 2,
+    searchQuery: 'Naqshbandi ya rabbi',
   ),
   IbtihalTrack(
     id: 'ayyuha_al_mukhtar',
     title: 'أيها المختار فينا',
-    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    archiveIdentifiers: [
+      'Sayed_Naqshbandi',
+      'naqshbandi-ibtihalat',
+    ],
     trackIndex: 3,
+    searchQuery: 'Naqshbandi mukhtar',
   ),
   IbtihalTrack(
     id: 'allahu_la_tada',
     title: 'اللهم لا تدع لنا ذنباً',
-    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    archiveIdentifiers: [
+      'Sayed_Naqshbandi',
+      'naqshbandi-ibtihalat',
+    ],
     trackIndex: 4,
+    searchQuery: 'Naqshbandi ibtihal',
   ),
   IbtihalTrack(
     id: 'subhanaka',
     title: 'سبحانك ربي',
-    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    archiveIdentifiers: [
+      'Sayed_Naqshbandi',
+      'naqshbandi-ibtihalat',
+    ],
     trackIndex: 5,
+    searchQuery: 'Naqshbandi subhanaka',
   ),
   IbtihalTrack(
     id: 'fa_in_qalla_zadi',
     title: 'فإن قل زادي',
-    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    archiveIdentifiers: [
+      'Sayed_Naqshbandi',
+      'naqshbandi-ibtihalat',
+    ],
     trackIndex: 6,
+    searchQuery: 'Naqshbandi tawashih',
   ),
   IbtihalTrack(
     id: 'al_fajr',
     title: 'تواشيح الفجر',
-    archiveIdentifier: 'Naqshbandi_Ibtihalat',
+    archiveIdentifiers: [
+      'Sayed_Naqshbandi',
+      'naqshbandi-ibtihalat',
+    ],
     trackIndex: 7,
+    searchQuery: 'Naqshbandi fajr',
   ),
 ];
 
@@ -963,6 +1008,9 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   static const readCardBg = Color(0xFFE8F5E9);
   static const readCardText = Color(0xFF1B5E20);
   static const String _basmalaText = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
+  static const String _sadaqallahOnCloseKey = 'sadaqallah_on_close_v1';
+  static const String _minshawiSadaqallahUrl =
+      'https://everyayah.com/data/Minshawy_Murattal_128kbps/001001.mp3';
 
   final ScrollController _feedScrollController = ScrollController();
   final QuranAudioController _audio = QuranAudioController();
@@ -978,6 +1026,10 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   final Map<String, List<String>> _archiveMp3Cache = {};
   int _readSurahsCount = 0;
   int _audioStopGeneration = 0;
+
+  bool _playSadaqallahOnClose = true;
+  bool _isPlayingOutro = false;
+  DateTime? _lastOutroPlayedAt;
 
   String _prayerCity = 'Cairo';
   String _prayerCountry = 'Egypt';
@@ -1024,8 +1076,16 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   int? _activeAyahNumber;
   String? _activeStoryTitle;
   String? _activeRadioTitle;
+  int? _activeIbtihalIndex;
+  bool _autoPlayIbtihalat = false;
   bool _isAdvancingQueue = false;
   bool _isAudioLoading = false;
+
+  bool get _hasActiveAudio =>
+      _activePostId != null ||
+      _activeStoryTitle != null ||
+      _activeRadioTitle != null ||
+      _isAudioLoading;
 
   late final List<AdhkarGroupSpec> _adhkarGroups = [
     AdhkarGroupSpec(
@@ -1224,10 +1284,28 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   }
 
   void _bindAudioCallbacks() {
-    quranAudioHandler?.onSkipNextCallback = () => _playNextPost();
-    quranAudioHandler?.onSkipPreviousCallback = () => _playPreviousPost();
+    quranAudioHandler?.onSkipNextCallback = () {
+      if (_activeIbtihalIndex != null) {
+        unawaited(_playNextIbtihal());
+      } else {
+        unawaited(_playNextPost());
+      }
+    };
+    quranAudioHandler?.onSkipPreviousCallback = () {
+      if (_activeIbtihalIndex != null) {
+        unawaited(_playPreviousIbtihal());
+      } else {
+        unawaited(_playPreviousPost());
+      }
+    };
     quranAudioHandler?.onStopCallback = () => unawaited(_stopAudio());
-    quranAudioHandler?.onTrackCompletedCallback = () => _playNextInPostQueue();
+    quranAudioHandler?.onTrackCompletedCallback = () {
+      if (_activeIbtihalIndex != null && _autoPlayIbtihalat) {
+        unawaited(_playNextIbtihal());
+      } else {
+        unawaited(_playNextInPostQueue());
+      }
+    };
   }
 
   @override
@@ -1239,15 +1317,58 @@ class _QuranFeedPageState extends State<QuranFeedPage>
 
     _audio.player.onPlayerComplete.listen((_) async {
       if (quranAudioHandler == null) {
-        await _playNextInPostQueue();
+        if (_activeIbtihalIndex != null && _autoPlayIbtihalat) {
+          await _playNextIbtihal();
+        } else {
+          await _playNextInPostQueue();
+        }
       }
     });
 
     _initAdhkarCounters();
     unawaited(_loadSavedAdhkarCounters());
+    unawaited(_loadSadaqallahOnClosePref());
     unawaited(_loadPrayerSettingsAndTimings());
     _loadUserSession();
     _loadQuran();
+  }
+
+  Future<void> _loadSadaqallahOnClosePref() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _playSadaqallahOnClose = prefs.getBool(_sadaqallahOnCloseKey) ?? true;
+    });
+  }
+
+  Future<void> _setSadaqallahOnClosePref(bool value) async {
+    setState(() => _playSadaqallahOnClose = value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_sadaqallahOnCloseKey, value);
+  }
+
+  Future<void> _playMinshawiSadaqallahIfIdle() async {
+    if (!_playSadaqallahOnClose || _hasActiveAudio || _isPlayingOutro) return;
+
+    final now = DateTime.now();
+    if (_lastOutroPlayedAt != null &&
+        now.difference(_lastOutroPlayedAt!) < const Duration(minutes: 2)) {
+      return;
+    }
+
+    _isPlayingOutro = true;
+    _lastOutroPlayedAt = now;
+
+    try {
+      await _audio.playMedia(
+        url: _minshawiSadaqallahUrl,
+        title: 'صدق الله العظيم',
+        artist: 'محمد صديق المنشاوي',
+      );
+    } catch (_) {
+    } finally {
+      _isPlayingOutro = false;
+    }
   }
 
   Future<void> _loadPrayerSettingsAndTimings() async {
@@ -1326,6 +1447,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
 
   Future<void> _previewMuezzin(String prayerLabel, MuezzinVoice voice) async {
     _isAdvancingQueue = false;
+    _activeIbtihalIndex = null;
     _bindAudioCallbacks();
     setState(() {
       _activePostId = null;
@@ -1353,58 +1475,87 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     }
   }
 
-  Future<void> _playIbtihalTrack(IbtihalTrack track) async {
-    String url = track.directUrl.trim();
+  Future<List<String>> _resolveArchiveMp3s(String identifier) async {
+    final cached = _archiveMp3Cache[identifier];
+    if (cached != null && cached.isNotEmpty) return cached;
 
-    if (url.isEmpty && track.archiveIdentifier.trim().isNotEmpty) {
-      final id = track.archiveIdentifier.trim();
-      List<String>? mp3Files = _archiveMp3Cache[id];
+    try {
+      final res = await http
+          .get(
+            Uri.parse('https://archive.org/metadata/$identifier/files'),
+            headers: const {'User-Agent': 'Facequran/1.0'},
+          )
+          .timeout(const Duration(seconds: 10));
 
-      if (mp3Files == null) {
-        try {
-          final res = await http
-              .get(
-                Uri.parse('https://archive.org/metadata/$id/files'),
-                headers: const {'User-Agent': 'Facequran/1.0'},
-              )
-              .timeout(const Duration(seconds: 12));
-
-          if (res.statusCode == 200) {
-            final list =
-                (json.decode(res.body)['result'] as List? ?? const []);
-            mp3Files = list
-                .map((item) => (item['name'] ?? '').toString())
-                .where((name) => name.toLowerCase().endsWith('.mp3'))
-                .toList()
-              ..sort();
-            _archiveMp3Cache[id] = mp3Files;
-          }
-        } catch (_) {
-          mp3Files = null;
+      if (res.statusCode == 200) {
+        final decoded = json.decode(res.body);
+        final list = (decoded is Map ? decoded['result'] : decoded) as List? ??
+            const [];
+        final urls = list
+            .map((item) => (item['name'] ?? '').toString())
+            .where((name) => name.toLowerCase().endsWith('.mp3'))
+            .map(
+              (name) =>
+                  'https://archive.org/download/$identifier/${Uri.encodeComponent(name)}',
+            )
+            .toList()
+          ..sort();
+        if (urls.isNotEmpty) {
+          _archiveMp3Cache[identifier] = urls;
+          return urls;
         }
       }
+    } catch (_) {}
+    return const [];
+  }
 
-      if (mp3Files != null && mp3Files.isNotEmpty) {
-        final safeIndex = track.trackIndex.clamp(0, mp3Files.length - 1);
-        final chosen = mp3Files[safeIndex];
-        url = 'https://archive.org/download/$id/${Uri.encodeComponent(chosen)}';
-      }
-    }
+  Future<List<String>> _searchArchiveIbtihalatUrls(String query) async {
+    final cacheKey = 'search:$query';
+    final cached = _archiveMp3Cache[cacheKey];
+    if (cached != null && cached.isNotEmpty) return cached;
 
-    if (url.isEmpty) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'تعذر الوصول لملف ابتهال "${track.title}" حالياً. تحقق من الاتصال بالإنترنت.',
-          ),
-        ),
+    final foundUrls = <String>[];
+    try {
+      final uri = Uri.parse(
+        'https://archive.org/advancedsearch.php'
+        '?q=${Uri.encodeComponent('($query) AND mediatype:audio')}'
+        '&fl[]=identifier&rows=6&output=json',
       );
-      return;
+      final res = await http
+          .get(uri, headers: const {'User-Agent': 'Facequran/1.0'})
+          .timeout(const Duration(seconds: 10));
+
+      if (res.statusCode == 200) {
+        final decoded = json.decode(res.body) as Map<String, dynamic>;
+        final docs =
+            (decoded['response']?['docs'] as List? ?? const []).cast();
+        for (final doc in docs) {
+          final id = (doc['identifier'] ?? '').toString().trim();
+          if (id.isEmpty) continue;
+          final urls = await _resolveArchiveMp3s(id);
+          for (final u in urls) {
+            if (!foundUrls.contains(u)) foundUrls.add(u);
+            if (foundUrls.length >= 12) break;
+          }
+          if (foundUrls.length >= 12) break;
+        }
+      }
+    } catch (_) {}
+
+    if (foundUrls.isNotEmpty) {
+      _archiveMp3Cache[cacheKey] = foundUrls;
     }
+    return foundUrls;
+  }
+
+  Future<void> _playIbtihalAtIndex(int index) async {
+    if (index < 0 || index >= naqshbandiIbtihalat.length) return;
+    final track = naqshbandiIbtihalat[index];
 
     _isAdvancingQueue = false;
+    _activeIbtihalIndex = index;
     _bindAudioCallbacks();
+
     setState(() {
       _activePostId = null;
       _activePostIndex = null;
@@ -1414,80 +1565,172 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       _isAudioLoading = true;
     });
 
-    try {
-      await _audio
-          .playMedia(
-            url: url,
-            title: track.title,
-            artist: track.reciter,
-          )
-          .timeout(const Duration(seconds: 12));
-      if (!mounted) return;
-      setState(() => _isAudioLoading = false);
-    } catch (e) {
-      unawaited(_stopAudio());
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('فشل تشغيل الابتهال: $e')),
-      );
+    final candidates = <String>[
+      if (_isValidStreamUrl(track.directUrl)) track.directUrl.trim(),
+    ];
+
+    for (final id in track.archiveIdentifiers) {
+      final urls = await _resolveArchiveMp3s(id);
+      if (urls.isNotEmpty) {
+        final safeIdx = track.trackIndex.clamp(0, urls.length - 1);
+        candidates.add(urls[safeIdx]);
+        for (final u in urls) {
+          if (!candidates.contains(u)) candidates.add(u);
+        }
+      }
     }
+
+    if (candidates.isEmpty) {
+      final searched = await _searchArchiveIbtihalatUrls(track.searchQuery);
+      candidates.addAll(searched);
+    }
+
+    for (final url in candidates) {
+      if (!mounted || _activeIbtihalIndex != index) return;
+      try {
+        await _audio
+            .playMedia(
+              url: url,
+              title: track.title,
+              artist: track.reciter,
+            )
+            .timeout(const Duration(seconds: 12));
+        if (!mounted || _activeIbtihalIndex != index) return;
+        setState(() => _isAudioLoading = false);
+        return;
+      } catch (_) {}
+    }
+
+    unawaited(_stopAudio());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'تعذر تشغيل ابتهال "${track.title}" حالياً. تحقق من الاتصال بالإنترنت.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _playNextIbtihal() async {
+    final current = _activeIbtihalIndex;
+    if (current == null) return;
+    final next = (current + 1) % naqshbandiIbtihalat.length;
+    await _playIbtihalAtIndex(next);
+  }
+
+  Future<void> _playPreviousIbtihal() async {
+    final current = _activeIbtihalIndex;
+    if (current == null) return;
+    final prev =
+        (current - 1 + naqshbandiIbtihalat.length) % naqshbandiIbtihalat.length;
+    await _playIbtihalAtIndex(prev);
   }
 
   void _openNaqshbandiIbtihalatSheet() {
+    String query = '';
+
     _showFacebookCenterDialog<void>(
       title: 'ابتهالات النقشبندي',
       subtitle: 'الشيخ سيد النقشبندي • تواشيح وابتهالات',
       icon: Icons.music_note_rounded,
       bodyBuilder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => ListView.separated(
-          padding: const EdgeInsets.all(12),
-          itemCount: naqshbandiIbtihalat.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
-          itemBuilder: (_, i) {
-            final track = naqshbandiIbtihalat[i];
-            final activeLabel = 'ابتهال: ${track.title}';
-            final isPlaying = _activeStoryTitle == activeLabel;
-            return Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(
-                  color: isPlaying ? fbBlue : const Color(0xFFD8DADF),
+        builder: (ctx, setModalState) {
+          final filtered = naqshbandiIbtihalat.where((t) {
+            if (query.trim().isEmpty) return true;
+            return _normalizeArabic(t.title).contains(_normalizeArabic(query));
+          }).toList();
+
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        onChanged: (v) => setModalState(() => query = v),
+                        decoration: InputDecoration(
+                          hintText: 'ابحث عن ابتهال...',
+                          prefixIcon: const Icon(Icons.search, size: 20),
+                          isDense: true,
+                          filled: true,
+                          fillColor: fbBg,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilterChip(
+                      label: const Text('متتابع'),
+                      selected: _autoPlayIbtihalat,
+                      onSelected: (v) {
+                        setState(() => _autoPlayIbtihalat = v);
+                        setModalState(() {});
+                      },
+                    ),
+                  ],
                 ),
               ),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: isPlaying ? fbBlue : fbSoftBlue,
-                  child: Icon(
-                    isPlaying
-                        ? Icons.volume_up_rounded
-                        : Icons.music_note_rounded,
-                    color: isPlaying ? Colors.white : fbBlue,
-                  ),
-                ),
-                title: Text(
-                  track.title,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                subtitle: Text(track.reciter),
-                trailing: IconButton(
-                  icon: Icon(
-                    isPlaying ? Icons.stop_circle : Icons.play_circle_fill,
-                    color: isPlaying ? Colors.red : fbBlue,
-                  ),
-                  onPressed: () {
-                    if (isPlaying) {
-                      unawaited(_stopAudio());
-                    } else {
-                      unawaited(_playIbtihalTrack(track));
-                    }
-                    setModalState(() {});
+              Expanded(
+                child: ListView.separated(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (_, i) {
+                    final track = filtered[i];
+                    final realIndex = naqshbandiIbtihalat.indexOf(track);
+                    final isPlaying = _activeIbtihalIndex == realIndex;
+                    return Card(
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(
+                          color: isPlaying ? fbBlue : const Color(0xFFD8DADF),
+                        ),
+                      ),
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: isPlaying ? fbBlue : fbSoftBlue,
+                          child: Icon(
+                            isPlaying
+                                ? Icons.volume_up_rounded
+                                : Icons.music_note_rounded,
+                            color: isPlaying ? Colors.white : fbBlue,
+                          ),
+                        ),
+                        title: Text(
+                          track.title,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Text(track.reciter),
+                        trailing: IconButton(
+                          icon: Icon(
+                            isPlaying
+                                ? Icons.stop_circle
+                                : Icons.play_circle_fill,
+                            color: isPlaying ? Colors.red : fbBlue,
+                          ),
+                          onPressed: () async {
+                            if (isPlaying) {
+                              await _stopAudio();
+                            } else {
+                              await _playIbtihalAtIndex(realIndex);
+                            }
+                            setModalState(() {});
+                          },
+                        ),
+                      ),
+                    );
                   },
                 ),
               ),
-            );
-          },
-        ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1921,147 +2164,176 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       title: 'عن تطبيق Facequran',
       subtitle: 'صدقة جارية ومجانية',
       icon: Icons.info_outline_rounded,
-      bodyBuilder: (ctx) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: SizedBox(
-                height: 165,
-                width: double.infinity,
-                child: Image.asset(
-                  'lib/assets/app_logo.png',
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) {
-                    if (_cachedUserPhotoProvider != null) {
-                      return Image(
-                        image: _cachedUserPhotoProvider!,
-                        fit: BoxFit.cover,
-                      );
-                    }
-                    return Container(
-                      color: fbSoftBlue,
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.menu_book_rounded,
-                        size: 56,
-                        color: fbBlue,
-                      ),
-                    );
+      bodyBuilder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF7F9FC),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: fbDivider),
+                ),
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeTrackColor: fbBlue,
+                  title: const Text(
+                    'تشغيل "صدق الله العظيم" عند الإغلاق',
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: const Text(
+                    'يعمل فقط إذا لم يكن هناك صوت نشط داخل التطبيق',
+                    style: TextStyle(fontSize: 11.5, color: fbTextGrey),
+                  ),
+                  value: _playSadaqallahOnClose,
+                  onChanged: (val) async {
+                    await _setSadaqallahOnClosePref(val);
+                    setSheetState(() {});
                   },
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF7F9FC),
+              ClipRRect(
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: fbDivider),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'هذا التطبيق (Facequran) تطبيق مجاني خالص لوجه الله تعالى، ومسموح لجميع المسلمين استخدامه ونشره والانتفاع به.',
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      height: 1.8,
-                      fontWeight: FontWeight.w700,
-                      color: fbTextDark,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Divider(color: fbDivider),
-                  const SizedBox(height: 10),
-                  const Row(
-                    children: [
-                      Icon(
-                        Icons.volunteer_activism_outlined,
-                        size: 18,
-                        color: readCardBorder,
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'تصميم وتطوير: العبد الفقير إلى الله محمد راضي أحمد',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            color: readCardText,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'ومن يريد اقتراح إضافة أو تعديل فليراسلنا على البريد الإلكتروني:',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: fbTextGrey,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: fbBlue.withValues(alpha: 0.35)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.email_outlined,
-                          size: 18,
+                child: SizedBox(
+                  height: 165,
+                  width: double.infinity,
+                  child: Image.asset(
+                    'lib/assets/app_logo.png',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) {
+                      if (_cachedUserPhotoProvider != null) {
+                        return Image(
+                          image: _cachedUserPhotoProvider!,
+                          fit: BoxFit.cover,
+                        );
+                      }
+                      return Container(
+                        color: fbSoftBlue,
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          Icons.menu_book_rounded,
+                          size: 56,
                           color: fbBlue,
                         ),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: SelectableText(
-                            email,
+                      );
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF7F9FC),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: fbDivider),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'هذا التطبيق (Facequran) تطبيق مجاني خالص لوجه الله تعالى، ومسموح لجميع المسلمين استخدامه ونشره والانتفاع به.',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        height: 1.8,
+                        fontWeight: FontWeight.w700,
+                        color: fbTextDark,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Divider(color: fbDivider),
+                    const SizedBox(height: 10),
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.volunteer_activism_outlined,
+                          size: 18,
+                          color: readCardBorder,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'تصميم وتطوير: العبد الفقير إلى الله محمد راضي أحمد',
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w800,
-                              color: fbBlue,
+                              color: readCardText,
                             ),
                           ),
                         ),
-                        IconButton(
-                          tooltip: 'نسخ البريد الإلكتروني',
-                          icon: const Icon(
-                            Icons.copy_rounded,
-                            size: 19,
-                            color: fbBlue,
-                          ),
-                          onPressed: () async {
-                            await Clipboard.setData(
-                              const ClipboardData(text: email),
-                            );
-                            if (!ctx.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('تم نسخ البريد الإلكتروني'),
-                              ),
-                            );
-                          },
-                        ),
                       ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    const Text(
+                      'ومن يريد اقتراح إضافة أو تعديل فليراسلنا على البريد الإلكتروني:',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: fbTextGrey,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border:
+                            Border.all(color: fbBlue.withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.email_outlined,
+                            size: 18,
+                            color: fbBlue,
+                          ),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: SelectableText(
+                              email,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: fbBlue,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'نسخ البريد الإلكتروني',
+                            icon: const Icon(
+                              Icons.copy_rounded,
+                              size: 19,
+                              color: fbBlue,
+                            ),
+                            onPressed: () async {
+                              await Clipboard.setData(
+                                const ClipboardData(text: email),
+                              );
+                              if (!ctx.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('تم نسخ البريد الإلكتروني'),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -2226,7 +2498,12 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {}
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(_playMinshawiSadaqallahIfIdle());
+    }
+  }
 
   @override
   void dispose() {
@@ -2285,6 +2562,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
 
   Future<void> _playRadioStation(QuranRadioStation station) async {
     _isAdvancingQueue = false;
+    _activeIbtihalIndex = null;
     _bindAudioCallbacks();
 
     final candidates = <QuranRadioStation>[
@@ -2329,15 +2607,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
 
         if (!mounted) return;
         setState(() => _isAudioLoading = false);
-        if (i > 0) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'تعذر تشغيل المحطة المختارة، تم التحويل تلقائياً إلى ${candidate.name}.',
-              ),
-            ),
-          );
-        }
         return;
       } catch (_) {}
     }
@@ -2445,37 +2714,10 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     String url = story.audioUrl.trim();
 
     if (url.isEmpty && story.hasArchiveSource) {
-      final id = story.archiveIdentifier.trim();
-      List<String>? mp3Files = _archiveMp3Cache[id];
-
-      if (mp3Files == null) {
-        try {
-          final res = await http
-              .get(
-                Uri.parse('https://archive.org/metadata/$id/files'),
-                headers: const {'User-Agent': 'Facequran/1.0'},
-              )
-              .timeout(const Duration(seconds: 12));
-
-          if (res.statusCode == 200) {
-            final list =
-                (json.decode(res.body)['result'] as List? ?? const []);
-            mp3Files = list
-                .map((item) => (item['name'] ?? '').toString())
-                .where((name) => name.toLowerCase().endsWith('.mp3'))
-                .toList()
-              ..sort();
-            _archiveMp3Cache[id] = mp3Files;
-          }
-        } catch (_) {
-          mp3Files = null;
-        }
-      }
-
-      if (mp3Files != null && mp3Files.isNotEmpty) {
-        final safeIndex = story.trackIndex.clamp(0, mp3Files.length - 1);
-        final chosen = mp3Files[safeIndex];
-        url = 'https://archive.org/download/$id/${Uri.encodeComponent(chosen)}';
+      final urls = await _resolveArchiveMp3s(story.archiveIdentifier.trim());
+      if (urls.isNotEmpty) {
+        final safeIndex = story.trackIndex.clamp(0, urls.length - 1);
+        url = urls[safeIndex];
       }
     }
 
@@ -2492,6 +2734,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     }
 
     _isAdvancingQueue = false;
+    _activeIbtihalIndex = null;
     _bindAudioCallbacks();
     setState(() {
       _activePostId = null;
@@ -2947,6 +3190,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
 
   Future<void> _stopAudio() async {
     _isAdvancingQueue = false;
+    _activeIbtihalIndex = null;
     final generation = ++_audioStopGeneration;
 
     if (mounted) {
@@ -2977,6 +3221,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     if (post.ayahs.isEmpty) return;
 
     _isAdvancingQueue = true;
+    _activeIbtihalIndex = null;
     _bindAudioCallbacks();
     setState(() {
       _activeStoryTitle = null;
@@ -3202,9 +3447,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
               color: isActiveSurah ? const Color(0xFFD6E9FF) : fbSoftBlue,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: isActiveSurah
-                    ? fbBlue
-                    : fbBlue.withValues(alpha: 0.45),
+                color: isActiveSurah ? fbBlue : fbBlue.withValues(alpha: 0.45),
                 width: isActiveSurah ? 2.4 : 1.0,
               ),
               boxShadow: isActiveSurah
@@ -3806,10 +4049,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
         ? _displayPosts[_activePostIndex!]
         : null;
 
-    final hasActiveAudio = _activePostId != null ||
-        _activeStoryTitle != null ||
-        _activeRadioTitle != null;
-
     return Scaffold(
       backgroundColor: const Color(0xFFE4E6EB),
       appBar: AppBar(
@@ -3817,47 +4056,58 @@ class _QuranFeedPageState extends State<QuranFeedPage>
         elevation: 0,
         scrolledUnderElevation: 0,
         toolbarHeight: 52,
-        titleSpacing: 12,
-        title: const Text(
-          'Facequran',
-          style: TextStyle(
-            color: fbBlue,
-            fontSize: 27,
-            fontWeight: FontWeight.w900,
-            letterSpacing: -0.4,
-            fontFamily: 'Cairo',
-          ),
-        ),
+        titleSpacing: 4,
+        leadingWidth: 44,
         leading: IconButton(
-          icon: const Icon(Icons.menu_rounded, color: fbTextDark, size: 26),
+          padding: EdgeInsets.zero,
+          icon: const Icon(Icons.menu_rounded, color: fbTextDark, size: 24),
           onPressed: _openAppAboutSheet,
+        ),
+        title: const FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            'Facequran',
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+              color: fbBlue,
+              fontSize: 21,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -0.3,
+              fontFamily: 'Cairo',
+            ),
+          ),
         ),
         actions: [
           Stack(
             clipBehavior: Clip.none,
             children: [
               Container(
-                margin: const EdgeInsets.symmetric(horizontal: 4),
+                margin: const EdgeInsets.symmetric(horizontal: 2),
                 decoration: const BoxDecoration(
                   color: Color(0xFFF0F2F5),
                   shape: BoxShape.circle,
                 ),
                 child: IconButton(
+                  constraints:
+                      const BoxConstraints.tightFor(width: 38, height: 38),
+                  padding: EdgeInsets.zero,
                   icon: const Icon(
                     Icons.notifications_rounded,
                     color: fbTextDark,
-                    size: 20,
+                    size: 19,
                   ),
                   onPressed: _openReadStatsSheet,
                 ),
               ),
               if (_readSurahsCount > 0)
                 Positioned(
-                  top: 0,
-                  right: 2,
+                  top: -2,
+                  right: 0,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
+                      horizontal: 4,
                       vertical: 1,
                     ),
                     decoration: BoxDecoration(
@@ -3878,24 +4128,28 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             ],
           ),
           Container(
-            margin: const EdgeInsets.symmetric(horizontal: 4),
+            margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: const BoxDecoration(
               color: Color(0xFFF0F2F5),
               shape: BoxShape.circle,
             ),
             child: IconButton(
-              icon: const Icon(Icons.add, color: fbTextDark, size: 22),
+              constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.add, color: fbTextDark, size: 21),
               onPressed: _openAdhkarPickerSheet,
             ),
           ),
           Container(
-            margin: const EdgeInsets.only(left: 12, right: 4),
+            margin: const EdgeInsets.only(left: 8, right: 2),
             decoration: const BoxDecoration(
               color: Color(0xFFF0F2F5),
               shape: BoxShape.circle,
             ),
             child: IconButton(
-              icon: const Icon(Icons.search, color: fbTextDark, size: 20),
+              constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.search, color: fbTextDark, size: 19),
               onPressed: _openSurahIndexAndSearch,
             ),
           ),
@@ -3963,7 +4217,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                 ),
               ),
             ),
-          if (hasActiveAudio)
+          if (_hasActiveAudio)
             Container(
               color: fbSoftBlue,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -4022,6 +4276,15 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                     ),
                     IconButton(
                       onPressed: _playNextPost,
+                      icon: const Icon(Icons.skip_next, size: 18),
+                    ),
+                  ] else if (_activeIbtihalIndex != null) ...[
+                    IconButton(
+                      onPressed: () => unawaited(_playPreviousIbtihal()),
+                      icon: const Icon(Icons.skip_previous, size: 18),
+                    ),
+                    IconButton(
+                      onPressed: () => unawaited(_playNextIbtihal()),
                       icon: const Icon(Icons.skip_next, size: 18),
                     ),
                   ],
@@ -4091,17 +4354,25 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                                   children: [
                                     Row(
                                       children: [
-                                        Text(
-                                          'سورة ${post.surahName}',
-                                          style: const TextStyle(
-                                            fontSize: 14.5,
-                                            fontWeight: FontWeight.bold,
-                                            color: fbTextDark,
+                                        Flexible(
+                                          child: Text(
+                                            post.surahName.startsWith('سورة')
+                                                ? post.surahName
+                                                : 'سورة ${post.surahName}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 14.5,
+                                              fontWeight: FontWeight.bold,
+                                              color: fbTextDark,
+                                            ),
                                           ),
                                         ),
                                         const SizedBox(width: 6),
                                         const Text(
                                           '• Facequran',
+                                          maxLines: 1,
+                                          softWrap: false,
                                           style: TextStyle(
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.bold,
@@ -4112,13 +4383,18 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                                     ),
                                     Row(
                                       children: [
-                                        Text(
-                                          'الصفحة ${post.pageNumber} • الجزء ${post.juzNumber} • ${_selectedReciter.nameAr} • ',
-                                          style: const TextStyle(
-                                            fontSize: 11.5,
-                                            color: fbTextGrey,
+                                        Expanded(
+                                          child: Text(
+                                            'الصفحة ${post.pageNumber} • الجزء ${post.juzNumber} • ${_selectedReciter.nameAr}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              color: fbTextGrey,
+                                            ),
                                           ),
                                         ),
+                                        const SizedBox(width: 4),
                                         const Icon(
                                           Icons.public,
                                           size: 11.5,
