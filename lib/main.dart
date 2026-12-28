@@ -322,7 +322,6 @@ class _ThreeDotsLoaderState extends State<_ThreeDotsLoader>
   }
 }
 
-/// صورة لوجو ثابتة للبرنامج بجوار اسم البوست، لا تتغير مع صورة تسجيل المستخدم.
 class _AppBrandLogoAvatar extends StatelessWidget {
   final double radius;
 
@@ -496,12 +495,16 @@ class QuranReciter {
   final String id;
   final String nameAr;
   final String everyAyahFolder;
+  final List<String> fallbackFolders;
 
   const QuranReciter({
     required this.id,
     required this.nameAr,
     required this.everyAyahFolder,
+    this.fallbackFolders = const [],
   });
+
+  List<String> get candidateFolders => [everyAyahFolder, ...fallbackFolders];
 }
 
 const List<QuranReciter> quranReciters = [
@@ -538,7 +541,11 @@ const List<QuranReciter> quranReciters = [
   QuranReciter(
     id: 'ahmed_ajamy',
     nameAr: 'أحمد العجمي',
-    everyAyahFolder: 'Ahmed_ibn_Ali_al-Ajamy_128kbps',
+    everyAyahFolder: 'ahmed_ibn_ali_al_ajamy_128kbps',
+    fallbackFolders: [
+      'Ahmed_ibn_Ali_al-Ajamy_128kbps',
+      'Ahmed_ibn_Ali_al-Ajamy_64kbps_QuranExplorer.Com',
+    ],
   ),
   QuranReciter(
     id: 'minshawi_murattal',
@@ -571,9 +578,11 @@ class QuranAudioController {
     required QuranReciter reciter,
     required int surahNumber,
     required int ayahNumber,
+    String? folderOverride,
   }) {
     final code = '${_pad3(surahNumber)}${_pad3(ayahNumber)}';
-    return 'https://everyayah.com/data/${reciter.everyAyahFolder}/$code.mp3';
+    final folder = folderOverride ?? reciter.everyAyahFolder;
+    return 'https://everyayah.com/data/$folder/$code.mp3';
   }
 
   Future<void> _configureBackground() async {
@@ -768,7 +777,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   static const fbDivider = Color(0xFFCED0D4);
   static const readCardBorder = Color(0xFF2E7D32);
   static const readCardBg = Color(0xFFE8F5E9);
-  static const readCardHeader = Color(0xFFC8E6C9);
   static const readCardText = Color(0xFF1B5E20);
   static const String _basmalaText = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
 
@@ -2405,28 +2413,41 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     if (!_isAdvancingQueue || _queueIndexInPost >= post.ayahs.length) return;
     final currentAyah = post.ayahs[_queueIndexInPost];
     for (final reciter in _buildFallbackReciters()) {
-      if (!_isAdvancingQueue) return;
-      try {
-        final url = _audio.ayahUrl(
-          reciter: reciter,
-          surahNumber: currentAyah.surahNumber,
-          ayahNumber: currentAyah.numberInSurah,
-        );
-        await _audio.playMedia(
-          url: url,
-          title:
-              '${currentAyah.surahName} • ص ${post.pageNumber} • آية ${currentAyah.numberInSurah}',
-          artist: reciter.nameAr,
-        );
-        if (!mounted || !_isAdvancingQueue) return;
-        setState(() {
-          _activeAyahNumber = currentAyah.numberInSurah;
-          _isAudioLoading = false;
-        });
-        return;
-      } catch (_) {}
+      for (final folder in reciter.candidateFolders) {
+        if (!_isAdvancingQueue) return;
+        try {
+          final url = _audio.ayahUrl(
+            reciter: reciter,
+            surahNumber: currentAyah.surahNumber,
+            ayahNumber: currentAyah.numberInSurah,
+            folderOverride: folder,
+          );
+          await _audio
+              .playMedia(
+                url: url,
+                title:
+                    '${currentAyah.surahName} • ص ${post.pageNumber} • آية ${currentAyah.numberInSurah}',
+                artist: reciter.nameAr,
+              )
+              .timeout(const Duration(seconds: 7));
+          if (!mounted || !_isAdvancingQueue) return;
+          setState(() {
+            _activeAyahNumber = currentAyah.numberInSurah;
+            _isAudioLoading = false;
+          });
+          return;
+        } catch (_) {}
+      }
     }
     unawaited(_stopAudio());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'تعذر تحميل تلاوة ${currentAyah.surahName} بصوت ${_selectedReciter.nameAr}.',
+        ),
+      ),
+    );
   }
 
   Future<void> _playNextInPostQueue() async {
@@ -2564,7 +2585,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     );
   }
 
-  /// صفحة المصحف بتنسيق مصحف المدينة فوق خلفية بوست فيسبوك البيضاء الأصلية.
   Widget _buildMushafPageBody(
     QuranPost post,
     bool isPlaying,
