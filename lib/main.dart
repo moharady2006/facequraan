@@ -187,35 +187,22 @@ class SplashWelcomeScreen extends StatefulWidget {
   State<SplashWelcomeScreen> createState() => _SplashWelcomeScreenState();
 }
 
-class _SplashWelcomeScreenState extends State<SplashWelcomeScreen>
-    with SingleTickerProviderStateMixin {
+class _SplashWelcomeScreenState extends State<SplashWelcomeScreen> {
   static const fbBlue = Color(0xFF1877F2);
   Timer? _timer;
-  late final AnimationController _fadeCtrl;
-  late final Animation<double> _fadeAnim;
   bool _isNavigating = false;
 
   @override
   void initState() {
     super.initState();
-    _fadeCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 550),
-    );
-    _fadeAnim = CurvedAnimation(
-      parent: _fadeCtrl,
-      curve: Curves.easeInOut,
-    );
-    _fadeCtrl.value = 1.0;
-
     _timer = Timer(const Duration(seconds: 3), () {
       if (!mounted || _isNavigating) return;
       _isNavigating = true;
 
       Navigator.of(context).pushReplacement(
         PageRouteBuilder(
-          transitionDuration: const Duration(milliseconds: 450),
-          reverseTransitionDuration: const Duration(milliseconds: 300),
+          transitionDuration: const Duration(milliseconds: 350),
+          reverseTransitionDuration: const Duration(milliseconds: 250),
           pageBuilder: (_, __, ___) => const Directionality(
             textDirection: TextDirection.rtl,
             child: QuranFeedPage(),
@@ -235,28 +222,126 @@ class _SplashWelcomeScreenState extends State<SplashWelcomeScreen>
   @override
   void dispose() {
     _timer?.cancel();
-    _fadeCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return const Scaffold(
       backgroundColor: fbBlue,
       body: SafeArea(
-        child: FadeTransition(
-          opacity: _fadeAnim,
-          child: const Center(
-            child: Text(
-              'Facequran',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 40,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.4,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Facequran',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 48,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.4,
+                ),
               ),
-            ),
+              SizedBox(height: 18),
+              _ThreeDotsLoader(),
+            ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThreeDotsLoader extends StatefulWidget {
+  const _ThreeDotsLoader();
+
+  @override
+  State<_ThreeDotsLoader> createState() => _ThreeDotsLoaderState();
+}
+
+class _ThreeDotsLoaderState extends State<_ThreeDotsLoader>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, __) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (i) {
+            final phase = (_ctrl.value - i * 0.22) % 1.0;
+            final normPhase = phase < 0 ? phase + 1.0 : phase;
+            final scale = 0.65 + 0.45 * (1.0 - (normPhase - 0.5).abs() * 2.0).clamp(0.0, 1.0);
+            final opacity = 0.35 + 0.65 * (1.0 - (normPhase - 0.5).abs() * 2.0).clamp(0.0, 1.0);
+
+            return Container(
+              margin: const EdgeInsets.symmetric(horizontal: 5),
+              child: Opacity(
+                opacity: opacity,
+                child: Transform.scale(
+                  scale: scale,
+                  child: const SizedBox(
+                    width: 10,
+                    height: 10,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        );
+      },
+    );
+  }
+}
+
+/// صورة لوجو ثابتة للبرنامج بجوار اسم البوست، لا تتغير مع صورة تسجيل المستخدم.
+class _AppBrandLogoAvatar extends StatelessWidget {
+  final double radius;
+
+  const _AppBrandLogoAvatar({this.radius = 19});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: radius * 2,
+      height: radius * 2,
+      decoration: BoxDecoration(
+        color: const Color(0xFF1877F2),
+        shape: BoxShape.circle,
+        border: Border.all(color: const Color(0xFFE7F3FF), width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Image.asset(
+        'lib/assets/app_logo.png',
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const Icon(
+          Icons.menu_book_rounded,
+          color: Colors.white,
+          size: 20,
         ),
       ),
     );
@@ -1095,26 +1180,14 @@ class _QuranFeedPageState extends State<QuranFeedPage>
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE7F3FF),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.menu_book_rounded,
-                        color: fbBlue,
-                        size: 24,
-                      ),
-                    ),
+                    const _AppBrandLogoAvatar(radius: 21),
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'عن تطبيق فيس قرءان',
+                            'عن تطبيق Facequran',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w900,
@@ -1149,7 +1222,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'هذا التطبيق (فيس قرءان) تطبيق مجاني خالص لوجه الله تعالى، ومسموح لجميع المسلمين استخدامه ونشره والانتفاع به.',
+                        'هذا التطبيق (Facequran) تطبيق مجاني خالص لوجه الله تعالى، ومسموح لجميع المسلمين استخدامه ونشره والانتفاع به.',
                         style: TextStyle(
                           fontSize: 14.5,
                           height: 1.8,
@@ -2415,7 +2488,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   Widget _buildCenteredSurahBanner({
     required int surahNumber,
     required String surahName,
-    required bool isRead,
     required double bannerWidth,
   }) {
     final showBasmala = surahNumber != 9 && surahNumber != 1;
@@ -2429,34 +2501,32 @@ class _QuranFeedPageState extends State<QuranFeedPage>
           Container(
             width: double.infinity,
             margin: const EdgeInsets.only(top: 10, bottom: 6),
-            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 12),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
             decoration: BoxDecoration(
-              color: isRead ? readCardHeader : fbBg,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: isRead ? readCardBorder : fbDivider,
-              ),
+              color: const Color(0xFFF6F9F7),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFF2E7D32).withValues(alpha: 0.45)),
             ),
             child: Text(
               surahName,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 16,
+              style: const TextStyle(
+                fontSize: 16.5,
                 fontWeight: FontWeight.w900,
-                color: isRead ? readCardText : fbTextDark,
+                color: Color(0xFF1B5E20),
               ),
             ),
           ),
           if (showBasmala)
-            Padding(
-              padding: const EdgeInsets.only(top: 4, bottom: 10),
+            const Padding(
+              padding: EdgeInsets.only(top: 4, bottom: 10),
               child: Text(
                 _basmalaText,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 20,
+                  fontSize: 20.5,
                   fontWeight: FontWeight.w800,
-                  color: isRead ? readCardBorder : fbBlue,
+                  color: fbTextDark,
                   fontFamily: 'Cairo',
                 ),
               ),
@@ -2466,6 +2536,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     );
   }
 
+  /// صفحة المصحف بتنسيق مصحف المدينة فوق خلفية بوست فيسبوك البيضاء الأصلية.
   Widget _buildMushafPageBody(
     QuranPost post,
     bool isPlaying,
@@ -2488,7 +2559,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             child: _buildCenteredSurahBanner(
               surahNumber: ayah.surahNumber,
               surahName: ayah.surahName,
-              isRead: isRead,
               bannerWidth: bannerWidth,
             ),
           ),
@@ -2510,8 +2580,8 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       spans.add(
         TextSpan(
           text: '﴿${toArabicIndicNumbers(ayah.numberInSurah)}﴾ ',
-          style: TextStyle(
-            color: isRead ? readCardBorder : fbBlue,
+          style: const TextStyle(
+            color: Color(0xFF2E7D32),
             fontWeight: FontWeight.bold,
             fontSize: 19,
           ),
@@ -2520,43 +2590,43 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     }
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(0, 0, 0, 4),
+      margin: const EdgeInsets.fromLTRB(10, 4, 10, 6),
       decoration: BoxDecoration(
-        color: isRead ? readCardBg : Colors.white,
-        border: Border(
-          top: BorderSide(color: fbDivider.withValues(alpha: 0.6), width: 0.8),
-          bottom: BorderSide(color: fbDivider.withValues(alpha: 0.6), width: 0.8),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isRead
+              ? const Color(0xFF2E7D32).withValues(alpha: 0.55)
+              : fbDivider,
+          width: isRead ? 1.4 : 0.9,
         ),
       ),
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            decoration: BoxDecoration(
-              color: isRead ? readCardHeader : fbBg,
-              border: Border(
-                bottom: BorderSide(
-                  color: isRead ? readCardBorder : fbDivider,
-                ),
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF7F8FA),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(11)),
+              border: Border(bottom: BorderSide(color: fbDivider, width: 0.7)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   post.surahsOnPage.join(' • '),
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
-                    color: isRead ? readCardText : fbTextDark,
+                    color: fbTextDark,
                   ),
                 ),
                 Text(
                   'الجزء ${toArabicIndicNumbers(post.juzNumber)}',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: isRead ? readCardBorder : fbTextGrey,
+                    color: fbTextGrey,
                   ),
                 ),
               ],
@@ -2568,10 +2638,10 @@ class _QuranFeedPageState extends State<QuranFeedPage>
               textAlign: TextAlign.justify,
               textDirection: TextDirection.rtl,
               text: TextSpan(
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 22.5,
-                  height: 2.05,
-                  color: isRead ? readCardText : fbTextDark,
+                  height: 2.08,
+                  color: fbTextDark,
                   fontWeight: FontWeight.w600,
                   fontFamily: 'Cairo',
                 ),
@@ -2580,23 +2650,17 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(
-                  color: isRead
-                      ? readCardBorder.withValues(alpha: 0.4)
-                      : fbDivider,
-                ),
-              ),
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: fbDivider, width: 0.7)),
             ),
             child: Center(
               child: Text(
                 '— ${toArabicIndicNumbers(post.pageNumber)} —',
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
-                  color: isRead ? readCardBorder : fbTextGrey,
+                  color: fbTextGrey,
                 ),
               ),
             ),
@@ -2659,12 +2723,45 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                       ),
                     ),
                   ),
-                  child: Icon(
-                    t.$1,
-                    size: 26,
-                    color: _selectedTopTab == t.$2
-                        ? fbBlue
-                        : const Color(0xFF65676B),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(
+                        t.$1,
+                        size: 26,
+                        color: _selectedTopTab == t.$2
+                            ? fbBlue
+                            : const Color(0xFF65676B),
+                      ),
+                      if (t.$2 == 4 && _readSurahsCount > 0)
+                        Positioned(
+                          top: -5,
+                          left: -9,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: fbRed,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: Colors.white,
+                                width: 1.2,
+                              ),
+                            ),
+                            child: Text(
+                              '$_readSurahsCount',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w900,
+                                height: 1.1,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -2949,10 +3046,71 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     );
   }
 
+  Widget _buildPostReciterMenu(QuranPost post, int postIndex) {
+    return PopupMenuButton<String>(
+      tooltip: 'اختيار القارئ',
+      padding: EdgeInsets.zero,
+      icon: const Icon(Icons.more_horiz, color: fbTextGrey, size: 22),
+      onSelected: (reciterId) {
+        final chosen = quranReciters.firstWhere(
+          (r) => r.id == reciterId,
+          orElse: () => quranReciters.first,
+        );
+        setState(() => _selectedReciter = chosen);
+        if (_activePostId == post.id && _isAdvancingQueue) {
+          unawaited(_playCurrentQueuedAyah(post));
+        } else {
+          unawaited(_jumpToPostIndex(postIndex));
+        }
+      },
+      itemBuilder: (_) => [
+        const PopupMenuItem<String>(
+          enabled: false,
+          child: Text(
+            'اختر القارئ للتلاوة',
+            style: TextStyle(
+              fontWeight: FontWeight.w900,
+              color: fbBlue,
+              fontSize: 13,
+            ),
+          ),
+        ),
+        const PopupMenuDivider(),
+        for (final r in quranReciters)
+          PopupMenuItem<String>(
+            value: r.id,
+            child: Row(
+              children: [
+                Icon(
+                  _selectedReciter.id == r.id
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  size: 18,
+                  color: _selectedReciter.id == r.id ? fbBlue : fbTextGrey,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    r.nameAr,
+                    style: TextStyle(
+                      fontWeight: _selectedReciter.id == r.id
+                          ? FontWeight.w800
+                          : FontWeight.w500,
+                      color: fbTextDark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final bannerWidth = (screenWidth - 32).clamp(200.0, 720.0);
+    final bannerWidth = (screenWidth - 52).clamp(200.0, 720.0);
 
     final activePost = (_activePostIndex != null &&
             _activePostIndex! >= 0 &&
@@ -2973,12 +3131,12 @@ class _QuranFeedPageState extends State<QuranFeedPage>
         toolbarHeight: 52,
         titleSpacing: 12,
         title: const Text(
-          'facebook',
+          'Facequran',
           style: TextStyle(
             color: fbBlue,
             fontSize: 27,
             fontWeight: FontWeight.w900,
-            letterSpacing: -0.8,
+            letterSpacing: -0.4,
             fontFamily: 'Cairo',
           ),
         ),
@@ -3005,29 +3163,30 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                   onPressed: _openReadStatsSheet,
                 ),
               ),
-              Positioned(
-                top: 0,
-                right: 2,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: fbRed,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white, width: 1.5),
-                  ),
-                  child: const Text(
-                    '+9',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.bold,
+              if (_readSurahsCount > 0)
+                Positioned(
+                  top: 0,
+                  right: 2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: fbRed,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                    child: Text(
+                      '$_readSurahsCount',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
           Container(
@@ -3142,7 +3301,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                       _activeRadioTitle ??
                           _activeStoryTitle ??
                           (activePost != null
-                              ? '${activePost.surahName} • ص ${activePost.pageNumber} • آية $_activeAyahNumber'
+                              ? '${activePost.surahName} • ص ${activePost.pageNumber} • آية $_activeAyahNumber • ${_selectedReciter.nameAr}'
                               : 'جاري التشغيل...'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -3203,7 +3362,8 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                   );
                 }
 
-                final post = _displayPosts[index - 2];
+                final postIndex = index - 2;
+                final post = _displayPosts[postIndex];
                 final isPlaying = _activePostId == post.id;
                 final isRead = _readPostIds.contains(post.id);
 
@@ -3230,21 +3390,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                           padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
                           child: Row(
                             children: [
-                              GestureDetector(
-                                onTap: _openProfileDialog,
-                                child: CircleAvatar(
-                                  radius: 19,
-                                  backgroundColor: const Color(0xFFE7F3FF),
-                                  backgroundImage: _cachedUserPhotoProvider,
-                                  child: _cachedUserPhotoProvider == null
-                                      ? const Icon(
-                                          Icons.person,
-                                          color: fbBlue,
-                                          size: 18,
-                                        )
-                                      : null,
-                                ),
-                              ),
+                              const _AppBrandLogoAvatar(radius: 19),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Column(
@@ -3262,9 +3408,9 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                                         ),
                                         const SizedBox(width: 6),
                                         const Text(
-                                          '• متابعة',
+                                          '• Facequran',
                                           style: TextStyle(
-                                            fontSize: 13,
+                                            fontSize: 12.5,
                                             fontWeight: FontWeight.bold,
                                             color: fbBlue,
                                           ),
@@ -3274,7 +3420,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                                     Row(
                                       children: [
                                         Text(
-                                          'الصفحة ${post.pageNumber} • الجزء ${post.juzNumber} • ',
+                                          'الصفحة ${post.pageNumber} • الجزء ${post.juzNumber} • ${_selectedReciter.nameAr} • ',
                                           style: const TextStyle(
                                             fontSize: 11.5,
                                             color: fbTextGrey,
@@ -3290,16 +3436,21 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                                   ],
                                 ),
                               ),
-                              const Icon(
-                                Icons.more_horiz,
-                                color: fbTextGrey,
-                                size: 22,
-                              ),
-                              const SizedBox(width: 14),
-                              const Icon(
-                                Icons.close,
-                                color: fbTextGrey,
-                                size: 20,
+                              _buildPostReciterMenu(post, postIndex),
+                              const SizedBox(width: 6),
+                              IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                                icon: const Icon(
+                                  Icons.close,
+                                  color: fbTextGrey,
+                                  size: 20,
+                                ),
+                                onPressed: () {
+                                  if (isPlaying) {
+                                    unawaited(_stopAudio());
+                                  }
+                                },
                               ),
                             ],
                           ),
@@ -3342,7 +3493,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                                             : Icons.thumb_up_off_alt_rounded,
                                         size: 19,
                                         color: isRead
-                                            ? fbBlue
+                                            ? const Color(0xFF2E7D32)
                                             : const Color(0xFF65676B),
                                       ),
                                       const SizedBox(width: 6),
@@ -3352,7 +3503,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w800,
                                           color: isRead
-                                              ? fbBlue
+                                              ? const Color(0xFF2E7D32)
                                               : const Color(0xFF65676B),
                                         ),
                                       ),
@@ -3404,7 +3555,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                               child: InkWell(
                                 onTap: () => isPlaying
                                     ? unawaited(_stopAudio())
-                                    : unawaited(_jumpToPostIndex(index - 2)),
+                                    : unawaited(_jumpToPostIndex(postIndex)),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 11,
