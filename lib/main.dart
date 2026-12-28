@@ -289,8 +289,12 @@ class _ThreeDotsLoaderState extends State<_ThreeDotsLoader>
           children: List.generate(3, (i) {
             final phase = (_ctrl.value - i * 0.22) % 1.0;
             final normPhase = phase < 0 ? phase + 1.0 : phase;
-            final scale = 0.65 + 0.45 * (1.0 - (normPhase - 0.5).abs() * 2.0).clamp(0.0, 1.0);
-            final opacity = 0.35 + 0.65 * (1.0 - (normPhase - 0.5).abs() * 2.0).clamp(0.0, 1.0);
+            final scale = 0.65 +
+                0.45 *
+                    (1.0 - (normPhase - 0.5).abs() * 2.0).clamp(0.0, 1.0);
+            final opacity = 0.35 +
+                0.65 *
+                    (1.0 - (normPhase - 0.5).abs() * 2.0).clamp(0.0, 1.0);
 
             return Container(
               margin: const EdgeInsets.symmetric(horizontal: 5),
@@ -1575,20 +1579,42 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       _isAudioLoading = true;
     });
 
+    final stateSub = _audio.player.onPlayerStateChanged.listen((state) {
+      if (!mounted || _activeRadioTitle != station.name) return;
+      if (state == PlayerState.playing) {
+        setState(() => _isAudioLoading = false);
+      }
+    });
+
     try {
-      await _audio.playMedia(
-        url: station.streamUrl,
-        title: station.name,
-        artist: station.reciter,
-      );
+      await _audio
+          .playMedia(
+            url: station.streamUrl,
+            title: station.name,
+            artist: station.reciter,
+          )
+          .timeout(const Duration(seconds: 8));
+
       if (!mounted) return;
       setState(() => _isAudioLoading = false);
+    } on TimeoutException {
+      unawaited(_stopAudio());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'انتهت مهلة الاتصال بـ ${station.name}. جرّب محطة أخرى من القائمة.',
+          ),
+        ),
+      );
     } catch (e) {
       unawaited(_stopAudio());
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('تعذر تشغيل ${station.name}: $e')),
       );
+    } finally {
+      await stateSub.cancel();
     }
   }
 
@@ -2505,7 +2531,9 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             decoration: BoxDecoration(
               color: const Color(0xFFF6F9F7),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFF2E7D32).withValues(alpha: 0.45)),
+              border: Border.all(
+                color: const Color(0xFF2E7D32).withValues(alpha: 0.45),
+              ),
             ),
             child: Text(
               surahName,
