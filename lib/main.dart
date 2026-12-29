@@ -1614,6 +1614,206 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     );
   }
 
+  void _openNaqshbandiStoryViewer() {
+    final initialIndex = _activeIbtihalIndex ?? 0;
+    final pageController = PageController(initialPage: initialIndex);
+
+    if (_activeIbtihalIndex == null) {
+      unawaited(_playIbtihalAtIndex(initialIndex));
+    }
+
+    _showFacebookCenterDialog<void>(
+      title: 'قصة ابتهالات النقشبندي',
+      subtitle: 'الشيخ سيد النقشبندي',
+      icon: Icons.music_note_rounded,
+      headerActions: [
+        IconButton(
+          tooltip: 'إيقاف التشغيل',
+          onPressed: () => unawaited(_stopAudio()),
+          icon: const Icon(Icons.stop_circle_outlined, color: Colors.white),
+        ),
+      ],
+      bodyBuilder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final currentIdx = (_activeIbtihalIndex ?? initialIndex)
+              .clamp(0, naqshbandiIbtihalat.length - 1);
+
+          return Column(
+            children: [
+              Container(
+                color: Colors.white,
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+                child: Row(
+                  children: List.generate(naqshbandiIbtihalat.length, (i) {
+                    final active = i <= currentIdx;
+                    return Expanded(
+                      child: Container(
+                        height: 4,
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        decoration: BoxDecoration(
+                          color: active ? fbBlue : fbDivider,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+              Expanded(
+                child: PageView.builder(
+                  controller: pageController,
+                  itemCount: naqshbandiIbtihalat.length,
+                  onPageChanged: (index) async {
+                    await _playIbtihalAtIndex(index);
+                    if (ctx.mounted) setModalState(() {});
+                  },
+                  itemBuilder: (_, i) {
+                    final track = naqshbandiIbtihalat[i];
+                    final isCurrent = _activeIbtihalIndex == i;
+
+                    return Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: const Color(0xFFD8DADF)),
+                        ),
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            CircleAvatar(
+                              radius: 38,
+                              backgroundColor: isCurrent ? fbBlue : fbSoftBlue,
+                              child: Icon(
+                                isCurrent && _isAudioLoading
+                                    ? Icons.hourglass_top_rounded
+                                    : isCurrent
+                                        ? Icons.graphic_eq_rounded
+                                        : Icons.music_note_rounded,
+                                size: 36,
+                                color: isCurrent ? Colors.white : fbBlue,
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            Text(
+                              track.title,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: fbTextDark,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              track.reciter,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                color: fbTextGrey,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                IconButton(
+                                  iconSize: 36,
+                                  onPressed: () async {
+                                    final prev = (i -
+                                            1 +
+                                            naqshbandiIbtihalat.length) %
+                                        naqshbandiIbtihalat.length;
+                                    await pageController.animateToPage(
+                                      prev,
+                                      duration:
+                                          const Duration(milliseconds: 250),
+                                      curve: Curves.easeInOut,
+                                    );
+                                  },
+                                  icon: const Icon(Icons.skip_next_rounded),
+                                ),
+                                const SizedBox(width: 12),
+                                FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor:
+                                        isCurrent ? Colors.red : fbBlue,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 22,
+                                      vertical: 12,
+                                    ),
+                                  ),
+                                  onPressed: () async {
+                                    if (isCurrent) {
+                                      await _stopAudio();
+                                    } else {
+                                      await _playIbtihalAtIndex(i);
+                                    }
+                                    if (ctx.mounted) setModalState(() {});
+                                  },
+                                  icon: Icon(
+                                    isCurrent
+                                        ? Icons.stop_rounded
+                                        : Icons.play_arrow_rounded,
+                                  ),
+                                  label: Text(isCurrent ? 'إيقاف' : 'تشغيل'),
+                                ),
+                                const SizedBox(width: 12),
+                                IconButton(
+                                  iconSize: 36,
+                                  onPressed: () async {
+                                    final next =
+                                        (i + 1) % naqshbandiIbtihalat.length;
+                                    await pageController.animateToPage(
+                                      next,
+                                      duration:
+                                          const Duration(milliseconds: 250),
+                                      curve: Curves.easeInOut,
+                                    );
+                                  },
+                                  icon: const Icon(Icons.skip_previous_rounded),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              Container(
+                color: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'تشغيل متتابع للابتهالات',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    Switch(
+                      value: _autoPlayIbtihalat,
+                      activeTrackColor: fbBlue,
+                      onChanged: (v) {
+                        setState(() => _autoPlayIbtihalat = v);
+                        setModalState(() {});
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   void _openNaqshbandiIbtihalatSheet() {
     String query = '';
     _showFacebookCenterDialog<void>(
@@ -1731,7 +1931,10 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                 border: Border.all(color: fbDivider),
               ),
               child: ListTile(
-                leading: const Icon(Icons.notifications_active_rounded, color: fbBlue),
+                leading: const Icon(
+                  Icons.notifications_active_rounded,
+                  color: fbBlue,
+                ),
                 title: const Text(
                   'صوت الأذان المختار',
                   style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
@@ -1994,6 +2197,11 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       ),
       body: Column(
         children: [
+          _StoriesStrip(
+            activeIbtihalIndex: _activeIbtihalIndex,
+            onOpenNaqshbandiStory: _openNaqshbandiStoryViewer,
+            onOpenAdhkarPicker: _openAdhkarPickerSheet,
+          ),
           if (_hasActiveAudio)
             Container(
               color: fbSoftBlue,
@@ -2127,6 +2335,167 @@ class _QuranFeedPageState extends State<QuranFeedPage>
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _StoriesStrip extends StatelessWidget {
+  final int? activeIbtihalIndex;
+  final VoidCallback onOpenNaqshbandiStory;
+  final VoidCallback onOpenAdhkarPicker;
+
+  const _StoriesStrip({
+    required this.activeIbtihalIndex,
+    required this.onOpenNaqshbandiStory,
+    required this.onOpenAdhkarPicker,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const fbBlue = Color(0xFF1877F2);
+    final isPlaying = activeIbtihalIndex != null;
+
+    return Container(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: SizedBox(
+        height: 156,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          children: [
+            _StoryCard(
+              title: 'ابتهالات النقشبندي',
+              subtitle: isPlaying ? 'جاري التشغيل' : 'قصة صوتية',
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF0A3D8F), fbBlue],
+              ),
+              icon: isPlaying
+                  ? Icons.graphic_eq_rounded
+                  : Icons.music_note_rounded,
+              badgeText: isPlaying ? 'مباشر' : 'جديد',
+              onTap: onOpenNaqshbandiStory,
+            ),
+            const SizedBox(width: 8),
+            _StoryCard(
+              title: 'الأذكار اليومية',
+              subtitle: 'الصباح والمساء',
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF1B5E20), Color(0xFF2E7D32)],
+              ),
+              icon: Icons.auto_stories_rounded,
+              onTap: onOpenAdhkarPicker,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StoryCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final Gradient gradient;
+  final IconData icon;
+  final String? badgeText;
+  final VoidCallback onTap;
+
+  const _StoryCard({
+    required this.title,
+    required this.subtitle,
+    required this.gradient,
+    required this.icon,
+    this.badgeText,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        width: 112,
+        decoration: BoxDecoration(
+          gradient: gradient,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: Icon(icon, color: Colors.white, size: 18),
+                ),
+                if (badgeText != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      badgeText!,
+                      style: const TextStyle(
+                        color: Color(0xFF1877F2),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w900,
+                height: 1.25,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.88),
+                fontSize: 10.5,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
