@@ -1326,8 +1326,8 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       context: context,
       barrierDismissible: true,
       barrierLabel: title,
-      barrierColor: const Color(0xFF050505).withValues(alpha: 0.52),
-      transitionDuration: const Duration(milliseconds: 240),
+      barrierColor: const Color(0xFF050505).withValues(alpha: 0.56),
+      transitionDuration: const Duration(milliseconds: 360),
       pageBuilder: (ctx, _, __) {
         final media = MediaQuery.of(ctx);
         return Directionality(
@@ -1348,8 +1348,19 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                     ),
                     decoration: BoxDecoration(
                       color: fbBg,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: const Color(0xFFD8DADF)),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.7),
+                        width: 1.2,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: fbBlue.withValues(alpha: 0.22),
+                          blurRadius: 28,
+                          spreadRadius: 2,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: Column(
@@ -1357,10 +1368,23 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                       children: [
                         Container(
                           padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-                          color: fbBlue,
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topRight,
+                              end: Alignment.bottomLeft,
+                              colors: [Color(0xFF0A3D8F), fbBlue],
+                            ),
+                          ),
                           child: Row(
                             children: [
-                              Icon(icon, color: Colors.white, size: 22),
+                              Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(icon, color: Colors.white, size: 20),
+                              ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Column(
@@ -1395,7 +1419,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                               IconButton(
                                 onPressed: () => Navigator.of(ctx).pop(),
                                 icon: const Icon(
-                                  Icons.close,
+                                  Icons.close_rounded,
                                   color: Colors.white,
                                 ),
                               ),
@@ -1408,6 +1432,32 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                   ),
                 ),
               ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (ctx, animation, secondaryAnimation, child) {
+        final curvedIn = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutBack,
+          reverseCurve: Curves.easeInCubic,
+        );
+        final fadeCurve = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOut,
+        );
+        final slideAnim = Tween<Offset>(
+          begin: const Offset(0, 0.08),
+          end: Offset.zero,
+        ).animate(curvedIn);
+
+        return FadeTransition(
+          opacity: fadeCurve,
+          child: SlideTransition(
+            position: slideAnim,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.90, end: 1.0).animate(curvedIn),
+              child: child,
             ),
           ),
         );
