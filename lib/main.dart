@@ -239,7 +239,6 @@ class _SplashWelcomeScreenState extends State<SplashWelcomeScreen> {
       }
     });
 
-    // مهلة أمان احتياطية في حال بطء الشبكة أو عدم إرسال حدث الاكتمال
     _fallbackTimer = Timer(const Duration(seconds: 12), _navigateToFeed);
 
     try {
@@ -263,10 +262,8 @@ class _SplashWelcomeScreenState extends State<SplashWelcomeScreen> {
           .play(UrlSource(_abdulBasitBasmalaUrl))
           .timeout(const Duration(seconds: 8));
 
-      // انتظار انتهاء الصوت فعلياً
       await _audioFinishedCompleter!.future;
     } catch (_) {
-      // تجاهل أي خطأ شبكة حتى لا يتأخر فتح التطبيق
     } finally {
       _navigateToFeed();
     }
@@ -1203,10 +1200,20 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   static const readCardText = Color(0xFF1B5E20);
   static const String _basmalaText = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
 
+  static const List<String> _rotatingMindAdhkar = [
+    'سبحان الله',
+    'الحمد لله',
+    'الله اكبر',
+    'لا إله إلا الله محمد رسول الله',
+  ];
+
   final ScrollController _feedScrollController = ScrollController();
   final QuranAudioController _audio = QuranAudioController();
   final TextEditingController _wordSearchCtrl = TextEditingController();
   final Map<String, GlobalKey> _postCardKeys = {};
+
+  Timer? _mindDhikrTimer;
+  int _mindDhikrIndex = 0;
 
   List<QuranPost> _allPosts = [];
   List<QuranPost> _displayPosts = [];
@@ -1316,6 +1323,54 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       artKind: AdhkarArtKind.enterHome,
     ),
   ];
+
+  int _computeCurrentMindDhikrIndex() {
+    final slot = DateTime.now().millisecondsSinceEpoch ~/
+        const Duration(minutes: 10).inMilliseconds;
+    return slot % _rotatingMindAdhkar.length;
+  }
+
+  void _startMindDhikrRotation() {
+    _mindDhikrIndex = _computeCurrentMindDhikrIndex();
+    _mindDhikrTimer?.cancel();
+    _mindDhikrTimer = Timer.periodic(const Duration(minutes: 10), (_) {
+      if (!mounted) return;
+      setState(() {
+        _mindDhikrIndex = _computeCurrentMindDhikrIndex();
+      });
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _startMindDhikrRotation();
+
+    _bindAudioCallbacks();
+
+    _audio.player.onPlayerComplete.listen((_) async {
+      if (quranAudioHandler == null) {
+        await _playNextInPostQueue();
+      }
+    });
+
+    _initAdhkarCounters();
+    unawaited(_loadSavedAdhkarCounters());
+    unawaited(_loadPrayerSettingsAndTimings());
+    _loadUserSession();
+    _loadQuran();
+  }
+
+  @override
+  void dispose() {
+    _mindDhikrTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _feedScrollController.dispose();
+    _wordSearchCtrl.dispose();
+    _audio.dispose();
+    super.dispose();
+  }
 
   Future<T?> _showFacebookCenterDialog<T>({
     required String title,
@@ -1467,26 +1522,6 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     quranAudioHandler?.onSkipPreviousCallback = () => _playPreviousPost();
     quranAudioHandler?.onStopCallback = () => unawaited(_stopAudio());
     quranAudioHandler?.onTrackCompletedCallback = () => _playNextInPostQueue();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-
-    _bindAudioCallbacks();
-
-    _audio.player.onPlayerComplete.listen((_) async {
-      if (quranAudioHandler == null) {
-        await _playNextInPostQueue();
-      }
-    });
-
-    _initAdhkarCounters();
-    unawaited(_loadSavedAdhkarCounters());
-    unawaited(_loadPrayerSettingsAndTimings());
-    _loadUserSession();
-    _loadQuran();
   }
 
   Future<void> _loadPrayerSettingsAndTimings() async {
@@ -2325,15 +2360,13 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {}
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _feedScrollController.dispose();
-    _wordSearchCtrl.dispose();
-    _audio.dispose();
-    super.dispose();
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      final nextIndex = _computeCurrentMindDhikrIndex();
+      if (nextIndex != _mindDhikrIndex) {
+        setState(() => _mindDhikrIndex = nextIndex);
+      }
+    }
   }
 
   Future<void> _fetchLiveRadioStations() async {
@@ -3799,6 +3832,9 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   }
 
   Widget _buildFacebookWhatIsOnYourMindRow() {
+    final currentDhikr =
+        _rotatingMindAdhkar[_mindDhikrIndex % _rotatingMindAdhkar.length];
+
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -3828,10 +3864,13 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                   border: Border.all(color: Colors.grey.shade300, width: 0.8),
                 ),
                 child: Text(
-                  'بم تفكر يا $_userFirstName؟',
+                  currentDhikr,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Color(0xFF65676B),
+                    color: fbTextDark,
                     fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
