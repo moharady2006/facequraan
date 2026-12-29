@@ -189,44 +189,59 @@ class SplashWelcomeScreen extends StatefulWidget {
 
 class _SplashWelcomeScreenState extends State<SplashWelcomeScreen> {
   static const fbBlue = Color(0xFF1877F2);
-  static const String _minshawiBasmalaUrl =
-      'https://everyayah.com/data/Minshawy_Murattal_128kbps/001001.mp3';
+  static const String _abdulBasitBasmalaUrl =
+      'https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/001001.mp3';
 
   final AudioPlayer _splashPlayer = AudioPlayer();
-  Timer? _timer;
+  StreamSubscription<void>? _completeSub;
+  Completer<void>? _audioFinishedCompleter;
+  Timer? _fallbackTimer;
   bool _isNavigating = false;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_playSplashBasmala());
-
-    _timer = Timer(const Duration(seconds: 5), () {
-      if (!mounted || _isNavigating) return;
-      _isNavigating = true;
-      unawaited(_splashPlayer.stop().catchError((_) {}));
-
-      Navigator.of(context).pushReplacement(
-        PageRouteBuilder(
-          transitionDuration: const Duration(milliseconds: 350),
-          reverseTransitionDuration: const Duration(milliseconds: 250),
-          pageBuilder: (_, __, ___) => const Directionality(
-            textDirection: TextDirection.rtl,
-            child: QuranFeedPage(),
-          ),
-          transitionsBuilder: (_, animation, __, child) => FadeTransition(
-            opacity: CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeInOut,
-            ),
-            child: child,
-          ),
-        ),
-      );
-    });
+    unawaited(_playBasmalaAndNavigate());
   }
 
-  Future<void> _playSplashBasmala() async {
+  void _navigateToFeed() {
+    if (!mounted || _isNavigating) return;
+    _isNavigating = true;
+    _fallbackTimer?.cancel();
+    unawaited(_splashPlayer.stop().catchError((_) {}));
+
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 350),
+        reverseTransitionDuration: const Duration(milliseconds: 250),
+        pageBuilder: (_, __, ___) => const Directionality(
+          textDirection: TextDirection.rtl,
+          child: QuranFeedPage(),
+        ),
+        transitionsBuilder: (_, animation, __, child) => FadeTransition(
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeInOut,
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _playBasmalaAndNavigate() async {
+    _audioFinishedCompleter = Completer<void>();
+
+    _completeSub = _splashPlayer.onPlayerComplete.listen((_) {
+      if (_audioFinishedCompleter != null &&
+          !_audioFinishedCompleter!.isCompleted) {
+        _audioFinishedCompleter!.complete();
+      }
+    });
+
+    // مهلة أمان احتياطية في حال بطء الشبكة أو عدم إرسال حدث الاكتمال
+    _fallbackTimer = Timer(const Duration(seconds: 12), _navigateToFeed);
+
     try {
       await _splashPlayer.setAudioContext(
         AudioContext(
@@ -245,16 +260,22 @@ class _SplashWelcomeScreenState extends State<SplashWelcomeScreen> {
       );
       await _splashPlayer.setReleaseMode(ReleaseMode.stop);
       await _splashPlayer
-          .play(UrlSource(_minshawiBasmalaUrl))
-          .timeout(const Duration(seconds: 4));
+          .play(UrlSource(_abdulBasitBasmalaUrl))
+          .timeout(const Duration(seconds: 8));
+
+      // انتظار انتهاء الصوت فعلياً
+      await _audioFinishedCompleter!.future;
     } catch (_) {
       // تجاهل أي خطأ شبكة حتى لا يتأخر فتح التطبيق
+    } finally {
+      _navigateToFeed();
     }
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _fallbackTimer?.cancel();
+    unawaited(_completeSub?.cancel() ?? Future.value());
     unawaited(_splashPlayer.stop().catchError((_) {}));
     unawaited(_splashPlayer.dispose().catchError((_) {}));
     super.dispose();
