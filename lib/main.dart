@@ -1966,8 +1966,8 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       return;
     }
 
-    // إذا كانت الصفحة غير موجودة في الترتيب/الفلتر الحالي، نعود للترتيب الأصلي ثم ننتقل
-    if (_pinnedStartSurahNumber != null || _wordSearchCtrl.text.trim().isNotEmpty) {
+    if (_pinnedStartSurahNumber != null ||
+        _wordSearchCtrl.text.trim().isNotEmpty) {
       setState(() {
         _pinnedStartSurahNumber = null;
         _wordSearchCtrl.clear();
@@ -2109,7 +2109,8 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                         } else {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('ما شاء الله، لقد أتممت صفحات المصحف.'),
+                              content:
+                                  Text('ما شاء الله، لقد أتممت صفحات المصحف.'),
                             ),
                           );
                         }
@@ -3060,7 +3061,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
 
     _showFacebookCenterDialog<int?>(
       title: 'فهرس المصحف (114 سورة)',
-      subtitle: 'ابحث باسم السورة أو رقمها',
+      subtitle: 'اضغط على السهم بجوار السورة للانتقال لصفحة المتابعة',
       icon: Icons.menu_book_rounded,
       headerActions: [
         if (_pinnedStartSurahNumber != null)
@@ -3073,8 +3074,13 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       bodyBuilder: (ctx) => _QuranIndexSheet(
         surahIndex: _surahIndex,
         allPosts: _allPosts,
+        readPostIds: _readPostIds,
         selectedSurahNumber: _pinnedStartSurahNumber,
         onSelect: (val) => Navigator.of(ctx).pop(val),
+        onOpenPage: (pageNumber) {
+          Navigator.of(ctx).pop();
+          _scrollToPageNumber(pageNumber);
+        },
       ),
     ).then((selectedSurah) {
       if (!mounted) return;
@@ -4517,14 +4523,18 @@ class _StatBox extends StatelessWidget {
 class _QuranIndexSheet extends StatefulWidget {
   final List<MapEntry<int, String>> surahIndex;
   final List<QuranPost> allPosts;
+  final Set<String> readPostIds;
   final int? selectedSurahNumber;
   final ValueChanged<int?> onSelect;
+  final ValueChanged<int> onOpenPage;
 
   const _QuranIndexSheet({
     required this.surahIndex,
     required this.allPosts,
+    required this.readPostIds,
     required this.selectedSurahNumber,
     required this.onSelect,
+    required this.onOpenPage,
   });
 
   @override
@@ -4553,6 +4563,38 @@ class _QuranIndexSheetState extends State<_QuranIndexSheet> {
     _focusNode.dispose();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  ({int pageNumber, bool hasReadProgress}) _resolveTargetPage(
+    int surahNumber,
+    String surahName,
+    int firstPageNumber,
+  ) {
+    final surahPosts = widget.allPosts
+        .where(
+          (p) =>
+              p.surahNumber == surahNumber ||
+              p.surahsOnPage.any((s) => s.trim() == surahName.trim()),
+        )
+        .toList()
+      ..sort((a, b) => a.pageNumber.compareTo(b.pageNumber));
+
+    final readInSurah =
+        surahPosts.where((p) => widget.readPostIds.contains(p.id)).toList();
+
+    if (readInSurah.isEmpty) {
+      return (pageNumber: firstPageNumber, hasReadProgress: false);
+    }
+
+    final lastReadPage = readInSurah.last.pageNumber;
+    final nextPage = lastReadPage + 1;
+    final hasNextInQuran =
+        widget.allPosts.any((p) => p.pageNumber == nextPage);
+
+    return (
+      pageNumber: hasNextInQuran ? nextPage : lastReadPage,
+      hasReadProgress: true,
+    );
   }
 
   @override
@@ -4600,6 +4642,12 @@ class _QuranIndexSheetState extends State<_QuranIndexSheet> {
                 orElse: () => widget.allPosts.first,
               );
               final selected = widget.selectedSurahNumber == entry.key;
+              final target = _resolveTargetPage(
+                entry.key,
+                entry.value,
+                firstPost.pageNumber,
+              );
+
               return ListTile(
                 selected: selected,
                 selectedTileColor: const Color(0xFFE7F3FF),
@@ -4614,20 +4662,84 @@ class _QuranIndexSheetState extends State<_QuranIndexSheet> {
                     ),
                   ),
                 ),
-                title: Text(
-                  entry.value,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                title: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        entry.value,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    if (target.hasReadProgress) ...[
+                      const SizedBox(width: 8),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () {
+                          _focusNode.unfocus();
+                          widget.onOpenPage(target.pageNumber);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE7F3FF),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: fbBlue.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.arrow_back_rounded,
+                                size: 14,
+                                color: fbBlue,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                'ص ${target.pageNumber}',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: fbBlue,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 subtitle: Text(
                   '${firstPost.revelationType} • تبدأ من صفحة ${firstPost.pageNumber} • الجزء ${firstPost.juzNumber}',
                 ),
-                trailing: const Icon(
-                  Icons.north_west_rounded,
-                  color: fbBlue,
+                trailing: IconButton(
+                  tooltip: 'الانتقال إلى صفحة ${target.pageNumber}',
+                  icon: const Icon(
+                    Icons.north_west_rounded,
+                    color: fbBlue,
+                  ),
+                  onPressed: () {
+                    _focusNode.unfocus();
+                    if (target.hasReadProgress) {
+                      widget.onOpenPage(target.pageNumber);
+                    } else {
+                      widget.onSelect(entry.key);
+                    }
+                  },
                 ),
                 onTap: () {
                   _focusNode.unfocus();
-                  widget.onSelect(entry.key);
+                  if (target.hasReadProgress) {
+                    widget.onOpenPage(target.pageNumber);
+                  } else {
+                    widget.onSelect(entry.key);
+                  }
                 },
               );
             },
