@@ -456,40 +456,55 @@ const List<(String key, String label)> prayerKeys = [
 class QuranRadioStation {
   final String name;
   final String reciter;
-  final String streamUrl;
+  final List<String> streamUrls;
+  final String? officialPageUrl;
 
   const QuranRadioStation({
     required this.name,
     required this.reciter,
-    required this.streamUrl,
+    required this.streamUrls,
+    this.officialPageUrl,
   });
+
+  String get streamUrl => streamUrls.isNotEmpty ? streamUrls.first : '';
 }
 
 const List<QuranRadioStation> fallbackQuranRadioStations = [
   QuranRadioStation(
-    name: 'إذاعة مشاري العفاسي',
-    reciter: 'بث مباشر • QuranGo',
-    streamUrl: 'https://backup.qurango.net/radio/mishary_alafasi',
-  ),
-  QuranRadioStation(
     name: 'إذاعة القرآن الكريم - القاهرة',
     reciter: 'بث مباشر • القاهرة (98.2 FM)',
-    streamUrl: 'https://stream.radiojar.com/8s5u5tpdtwzuv',
+    streamUrls: [
+      'https://stream.radiojar.com/8s5u5tpdtwzuv',
+      'https://backup.qurango.net/radio/cairo_quran',
+      'https://n01.radiojar.com/8s5u5tpdtwzuv',
+    ],
+    officialPageUrl: 'https://misrquran.gov.eg/',
+  ),
+  QuranRadioStation(
+    name: 'إذاعة مشاري العفاسي',
+    reciter: 'بث مباشر • QuranGo',
+    streamUrls: ['https://backup.qurango.net/radio/mishary_alafasi'],
   ),
   QuranRadioStation(
     name: 'إذاعة عبد الباسط عبد الصمد',
     reciter: 'بث مباشر • QuranGo',
-    streamUrl: 'https://backup.qurango.net/radio/abdulbasit_abdulsamad_mojawwad',
+    streamUrls: [
+      'https://backup.qurango.net/radio/abdulbasit_abdulsamad_mojawwad',
+    ],
   ),
   QuranRadioStation(
     name: 'إذاعة محمد صديق المنشاوي',
     reciter: 'بث مباشر • QuranGo',
-    streamUrl: 'https://backup.qurango.net/radio/mohammed_siddiq_alminshawi',
+    streamUrls: [
+      'https://backup.qurango.net/radio/mohammed_siddiq_alminshawi',
+    ],
   ),
   QuranRadioStation(
     name: 'إذاعة محمود خليل الحصري',
     reciter: 'بث مباشر • QuranGo',
-    streamUrl: 'https://backup.qurango.net/radio/mahmoud_khalil_alhussary',
+    streamUrls: [
+      'https://backup.qurango.net/radio/mahmoud_khalil_alhussary',
+    ],
   ),
 ];
 
@@ -2392,7 +2407,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
               return QuranRadioStation(
                 name: name,
                 reciter: 'بث مباشر • MP3Quran',
-                streamUrl: url,
+                streamUrls: [url],
               );
             })
             .whereType<QuranRadioStation>()
@@ -2419,16 +2434,14 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     _isAdvancingQueue = false;
     _bindAudioCallbacks();
 
-    final candidates = <QuranRadioStation>[
-      if (_isValidStreamUrl(station.streamUrl)) station,
-      for (final s in _radioStations)
-        if (_isValidStreamUrl(s.streamUrl) && s.streamUrl != station.streamUrl)
-          s,
-      for (final s in fallbackQuranRadioStations)
-        if (_isValidStreamUrl(s.streamUrl) &&
-            !candidatesHasUrl(station.streamUrl, s.streamUrl))
-          s,
-    ];
+    final validUrls = station.streamUrls.where(_isValidStreamUrl).toList();
+    if (validUrls.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('لا يوجد رابط بث صالح لهذه المحطة.')),
+      );
+      return;
+    }
 
     setState(() {
       _activePostId = null;
@@ -2439,55 +2452,38 @@ class _QuranFeedPageState extends State<QuranFeedPage>
       _isAudioLoading = true;
     });
 
-    for (int i = 0; i < candidates.length; i++) {
-      final candidate = candidates[i];
+    for (int i = 0; i < validUrls.length; i++) {
       if (!mounted || _activeRadioTitle == null) return;
-
-      if (i > 0) {
-        setState(() {
-          _activeRadioTitle = candidate.name;
-          _isAudioLoading = true;
-        });
-      }
-
+      final url = validUrls[i];
       try {
         await _audio
             .playMedia(
-              url: candidate.streamUrl,
-              title: candidate.name,
-              artist: candidate.reciter,
+              url: url,
+              title: station.name,
+              artist: station.reciter,
             )
-            .timeout(const Duration(seconds: 12));
+            .timeout(const Duration(seconds: 10));
 
         if (!mounted) return;
         setState(() => _isAudioLoading = false);
-        if (i > 0) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'تعذر تشغيل المحطة المختارة، تم التحويل تلقائياً إلى ${candidate.name}.',
-              ),
-            ),
-          );
-        }
         return;
       } catch (_) {}
     }
 
     unawaited(_stopAudio());
     if (!mounted) return;
+    final fallbackUrl = station.officialPageUrl ?? validUrls.first;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'تعذر تشغيل جميع محطات الإذاعة حالياً. تحقق من الاتصال بالإنترنت.',
+      SnackBar(
+        content: Text('تعذر تشغيل ${station.name} داخل المشغل.'),
+        action: SnackBarAction(
+          label: 'نسخ الرابط',
+          onPressed: () {
+            unawaited(Clipboard.setData(ClipboardData(text: fallbackUrl)));
+          },
         ),
       ),
     );
-  }
-
-  bool candidatesHasUrl(String selectedUrl, String fallbackUrl) {
-    if (selectedUrl == fallbackUrl) return true;
-    return _radioStations.any((s) => s.streamUrl == fallbackUrl);
   }
 
   void _openQuranRadioSheet() {
@@ -2497,7 +2493,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
 
     _showFacebookCenterDialog<void>(
       title: 'إذاعة القرآن الكريم',
-      subtitle: 'بث مباشر مع محطات احتياطية',
+      subtitle: 'بث مباشر مع روابط احتياطية',
       icon: Icons.radio_rounded,
       headerActions: [
         IconButton(
