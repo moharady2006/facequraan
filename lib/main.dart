@@ -780,7 +780,7 @@ const List<DhikrItem> customEveningAdhkar = [
     countLabel: 'أربع مرات',
     targetCount: 4,
     text:
-        'اللهم إني أمسيت أُشهدك، وأُشهد حملة عرشك وملائكتك وجميع خلقك، أنك أنت الله، وحدك لا شريك لك، وأن محمداً عبدك ورسولك. (أربع مرات). رواه أبو داود والترمذي.',
+        'اللهم إني أمسيت، أُشهدك وأُشهد حملة عرشك وملائكتك وجميع خلقك، أنك أنت الله، وحدك لا شريك لك، وأن محمداً عبدك ورسولك. (أربع مرات). رواه أبو داود والترمذي.',
   ),
   DhikrItem(
     title: 'يحيي ويميت',
@@ -1210,9 +1210,9 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   static const fbTextDark = Color(0xFF050505);
   static const fbTextGrey = Color(0xFF65676B);
   static const fbDivider = Color(0xFFCED0D4);
-  static const readCardBorder = Color(0xFF2E7D32);
-  static const readCardBg = Color(0xFFE8F5E9);
-  static const readCardText = Color(0xFF1B5E20);
+  static const readCardBorder = Color(0xFF1877F2);
+  static const readCardBg = Color(0xFFE7F3FF);
+  static const readCardText = Color(0xFF0A3D8F);
   static const String _basmalaText = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
 
   static const List<String> _rotatingMindAdhkar = [
@@ -3417,41 +3417,44 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     return Container(
       margin: const EdgeInsets.fromLTRB(10, 4, 10, 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isRead ? readCardBg : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isRead
-              ? const Color(0xFF2E7D32).withValues(alpha: 0.55)
-              : fbDivider,
-          width: isRead ? 1.4 : 0.9,
+          color: isRead ? fbBlue : fbDivider,
+          width: isRead ? 1.6 : 0.9,
         ),
       ),
       child: Column(
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF7F8FA),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(11)),
-              border: Border(bottom: BorderSide(color: fbDivider, width: 0.7)),
+            decoration: BoxDecoration(
+              color: isRead ? const Color(0xFFD6E9FF) : const Color(0xFFF7F8FA),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+              border: Border(
+                bottom: BorderSide(
+                  color: isRead ? fbBlue.withValues(alpha: 0.4) : fbDivider,
+                  width: 0.7,
+                ),
+              ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   post.surahsOnPage.join(' • '),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
-                    color: fbTextDark,
+                    color: isRead ? readCardText : fbTextDark,
                   ),
                 ),
                 Text(
                   'الجزء ${toArabicIndicNumbers(post.juzNumber)}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: fbTextGrey,
+                    color: isRead ? fbBlue : fbTextGrey,
                   ),
                 ),
               ],
@@ -3463,10 +3466,10 @@ class _QuranFeedPageState extends State<QuranFeedPage>
               textAlign: TextAlign.justify,
               textDirection: TextDirection.rtl,
               text: TextSpan(
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 22.5,
                   height: 2.08,
-                  color: fbTextDark,
+                  color: isRead ? readCardText : fbTextDark,
                   fontWeight: FontWeight.w600,
                   fontFamily: 'Cairo',
                 ),
@@ -3476,17 +3479,25 @@ class _QuranFeedPageState extends State<QuranFeedPage>
           ),
           Container(
             padding: const EdgeInsets.symmetric(vertical: 7),
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: fbDivider, width: 0.7)),
+            decoration: BoxDecoration(
+              color: isRead ? const Color(0xFFD6E9FF) : Colors.transparent,
+              borderRadius:
+                  const BorderRadius.vertical(bottom: Radius.circular(11)),
+              border: Border(
+                top: BorderSide(
+                  color: isRead ? fbBlue.withValues(alpha: 0.4) : fbDivider,
+                  width: 0.7,
+                ),
+              ),
             ),
             child: Center(
               child: Text(
-                '— ${post.pageNumber} —',
+                '${post.pageNumber}',
                 textDirection: TextDirection.ltr,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
-                  color: fbTextGrey,
+                  color: isRead ? fbBlue : fbTextGrey,
                 ),
               ),
             ),
@@ -4285,7 +4296,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                                             : Icons.thumb_up_off_alt_rounded,
                                         size: 19,
                                         color: isRead
-                                            ? const Color(0xFF2E7D32)
+                                            ? fbBlue
                                             : const Color(0xFF65676B),
                                       ),
                                       const SizedBox(width: 6),
@@ -4295,7 +4306,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w800,
                                           color: isRead
-                                              ? const Color(0xFF2E7D32)
+                                              ? fbBlue
                                               : const Color(0xFF65676B),
                                         ),
                                       ),
@@ -4462,7 +4473,7 @@ class _QuranIndexSheetState extends State<_QuranIndexSheet> {
   static const fbBlue = Color(0xFF1877F2);
   static const fbBg = Color(0xFFF0F2F5);
   static const fbDivider = Color(0xFFCED0D4);
-  static const readCardBorder = Color(0xFF2E7D32);
+  static const readCardBorder = Color(0xFF1877F2);
 
   late final TextEditingController _searchCtrl;
   late final FocusNode _focusNode;
@@ -4532,7 +4543,7 @@ class _QuranIndexSheetState extends State<_QuranIndexSheet> {
                 selectedTileColor: const Color(0xFFE7F3FF),
                 leading: CircleAvatar(
                   backgroundColor:
-                      selected ? fbBlue : const Color(0xFFE8F5E9),
+                      selected ? fbBlue : const Color(0xFFE7F3FF),
                   child: Text(
                     '${entry.key}',
                     style: TextStyle(
