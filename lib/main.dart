@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'adhan_voices.dart';
 import 'adhkar_data.dart';
 
 final GlobalKey<NavigatorState> faceQuranNavigatorKey =
@@ -32,7 +33,7 @@ Future<void> main() async {
         androidNotificationChannelId: 'com.facequran.audio.channel',
         androidNotificationChannelName: 'تلاوة القرآن الكريم',
         androidNotificationOngoing: true,
-        androidStopForegroundOnPause: true,
+        androidStopForegroundOnPause: false,
       ),
     );
   } catch (_) {
@@ -863,6 +864,28 @@ class QuranAudioController {
     await player.play(UrlSource(url));
   }
 
+  Future<void> playAdhanVoice(AdhanVoice voice) async {
+    if (!voice.isAsset) {
+      await playMedia(
+        url: voice.assetOrUrl,
+        title: 'الأذان • ${voice.nameAr}',
+        artist: voice.nameAr,
+      );
+      return;
+    }
+
+    final assetPath = voice.assetOrUrl.startsWith('assets/')
+        ? voice.assetOrUrl.substring('assets/'.length)
+        : voice.assetOrUrl;
+
+    if (quranAudioHandler != null) {
+      await quranAudioHandler!.stop();
+    }
+    await player.setReleaseMode(ReleaseMode.stop);
+    await player.stop();
+    await player.play(AssetSource(assetPath));
+  }
+
   Future<void> stopFast() async {
     if (quranAudioHandler != null) {
       unawaited(quranAudioHandler!.stop());
@@ -942,6 +965,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   final Set<String> _readPostIds = {};
   final Map<String, List<String>> _archiveMp3Cache = {};
 
+  AdhanVoice _selectedAdhanVoice = adhanVoiceById(defaultAdhanVoiceId);
   bool _playSadaqallahOnClose = true;
   bool _isPlayingOutro = false;
   DateTime? _lastOutroPlayedAt;
@@ -1002,6 +1026,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     _initAdhkarCounters();
     unawaited(_loadSavedAdhkarCounters());
     unawaited(_loadSadaqallahOnClosePref());
+    unawaited(_loadSelectedAdhanVoice());
     unawaited(_loadQuran());
   }
 
@@ -1044,6 +1069,42 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     _feedScrollController.dispose();
     _audio.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadSelectedAdhanVoice() async {
+    final voice = await loadSavedAdhanVoice();
+    if (!mounted) return;
+    setState(() => _selectedAdhanVoice = voice);
+  }
+
+  Future<void> _selectAdhanVoice(AdhanVoice voice) async {
+    setState(() => _selectedAdhanVoice = voice);
+    await saveSelectedAdhanVoiceId(voice.id);
+  }
+
+  Future<void> _previewOrPlayAdhan({AdhanVoice? voice}) async {
+    final target = voice ?? _selectedAdhanVoice;
+    _isAdvancingQueue = false;
+    _activeIbtihalIndex = null;
+    _bindAudioCallbacks();
+    setState(() {
+      _activePostId = null;
+      _activePostIndex = null;
+      _activeRadioTitle = null;
+      _activeStoryTitle = 'الأذان: ${target.nameAr}';
+      _isAudioLoading = true;
+    });
+    try {
+      await _audio.playAdhanVoice(target);
+      if (!mounted) return;
+      setState(() => _isAudioLoading = false);
+    } catch (_) {
+      await _stopAudio();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر تشغيل ${target.nameAr}')),
+      );
+    }
   }
 
   Future<void> _loadSadaqallahOnClosePref() async {
@@ -1339,6 +1400,52 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     );
   }
 
+  void _openAdhanPickerSheet() {
+    _showFacebookCenterDialog<void>(
+      title: 'اختيار صوت الأذان',
+      subtitle: 'الافتراضي: الشيخ سيد النقشبندي',
+      icon: Icons.notifications_active_rounded,
+      bodyBuilder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => ListView.separated(
+          padding: const EdgeInsets.all(12),
+          itemCount: adhanVoices.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (_, i) {
+            final voice = adhanVoices[i];
+            final selected = _selectedAdhanVoice.id == voice.id;
+            return Card(
+              elevation: 0,
+              color: selected ? fbSoftBlue : Colors.white,
+              child: ListTile(
+                leading: Icon(
+                  selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: fbBlue,
+                ),
+                title: Text(
+                  voice.nameAr,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(
+                  voice.isAsset ? 'ملف محلي داخل التطبيق' : 'بث صوتي',
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.play_circle_fill, color: fbBlue),
+                  onPressed: () => unawaited(_previewOrPlayAdhan(voice: voice)),
+                ),
+                onTap: () async {
+                  await _selectAdhanVoice(voice);
+                  setModalState(() {});
+                },
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   void _openAdhkarPickerSheet() {
     _showFacebookCenterDialog<void>(
       title: 'الأذكار اليومية',
@@ -1610,12 +1717,33 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   void _openAppAboutSheet() {
     _showFacebookCenterDialog<void>(
       title: 'عن تطبيق فيس قرءان',
-      subtitle: 'إعدادات الصوت والتطبيق',
+      subtitle: 'إعدادات الصوت والأذان',
       icon: Icons.info_outline_rounded,
       bodyBuilder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => ListView(
           padding: const EdgeInsets.all(14),
           children: [
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: fbDivider),
+              ),
+              child: ListTile(
+                leading: const Icon(Icons.notifications_active_rounded, color: fbBlue),
+                title: const Text(
+                  'صوت الأذان المختار',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text(_selectedAdhanVoice.nameAr),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openAdhanPickerSheet();
+                },
+              ),
+            ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
@@ -1828,6 +1956,17 @@ class _QuranFeedPageState extends State<QuranFeedPage>
           ),
         ),
         actions: [
+          IconButton(
+            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+            padding: EdgeInsets.zero,
+            tooltip: 'صوت الأذان',
+            icon: const Icon(
+              Icons.notifications_active_rounded,
+              color: fbTextDark,
+              size: 20,
+            ),
+            onPressed: _openAdhanPickerSheet,
+          ),
           IconButton(
             constraints: const BoxConstraints.tightFor(width: 38, height: 38),
             padding: EdgeInsets.zero,
