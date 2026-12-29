@@ -1954,12 +1954,42 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     );
   }
 
+  void _scrollToPageNumber(int pageNumber, {bool forceFollow = true}) {
+    if (!mounted) return;
+    if (forceFollow && !_autoFollowPages) {
+      setState(() => _autoFollowPages = true);
+    }
+
+    final idx = _displayPosts.indexWhere((p) => p.pageNumber == pageNumber);
+    if (idx >= 0) {
+      _scrollToPostIndex(idx);
+      return;
+    }
+
+    // إذا كانت الصفحة غير موجودة في الترتيب/الفلتر الحالي، نعود للترتيب الأصلي ثم ننتقل
+    if (_pinnedStartSurahNumber != null || _wordSearchCtrl.text.trim().isNotEmpty) {
+      setState(() {
+        _pinnedStartSurahNumber = null;
+        _wordSearchCtrl.clear();
+      });
+      _applyFeedOrderAndSearch();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final fallbackIdx =
+            _displayPosts.indexWhere((p) => p.pageNumber == pageNumber);
+        if (fallbackIdx >= 0) {
+          _scrollToPostIndex(fallbackIdx);
+        }
+      });
+    }
+  }
+
   void _openReadStatsSheet() {
     final stats = _computeReadingStats();
 
     _showFacebookCenterDialog<void>(
       title: 'ملخص القراءة',
-      subtitle: 'متابعة الختمة والإنجاز اليومي',
+      subtitle: 'اضغط على أي صفحة للانتقال إلى الصفحة التالية',
       icon: Icons.notifications_active_rounded,
       bodyBuilder: (ctx) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
@@ -2039,19 +2069,51 @@ class _QuranFeedPageState extends State<QuranFeedPage>
                   separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (_, i) {
                     final p = stats.readPosts[i];
+                    final isLastRead = i == stats.readPosts.length - 1;
+                    final nextPage = p.pageNumber + 1;
+                    final hasNextPage =
+                        _allPosts.any((post) => post.pageNumber == nextPage);
+
                     return ListTile(
                       dense: true,
-                      leading: const Icon(
+                      tileColor: isLastRead ? readCardBg : null,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      leading: Icon(
                         Icons.check_circle_rounded,
-                        color: readCardBorder,
+                        color: isLastRead ? fbBlue : readCardBorder,
                       ),
                       title: Text(
                         'صفحة ${p.pageNumber} • ${p.surahsOnPage.join('، ')}',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontWeight:
+                              isLastRead ? FontWeight.w900 : FontWeight.w700,
+                          color: isLastRead ? readCardText : fbTextDark,
+                        ),
                       ),
                       subtitle: Text(
-                        'الجزء ${p.juzNumber}',
+                        hasNextPage
+                            ? 'الجزء ${p.juzNumber} • اضغط لاستكمال صفحة $nextPage'
+                            : 'الجزء ${p.juzNumber} • نهاية المصحف',
                       ),
+                      trailing: Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        size: 16,
+                        color: isLastRead ? fbBlue : fbTextGrey,
+                      ),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        if (hasNextPage) {
+                          _scrollToPageNumber(nextPage);
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('ما شاء الله، لقد أتممت صفحات المصحف.'),
+                            ),
+                          );
+                        }
+                      },
                     );
                   },
                 ),
