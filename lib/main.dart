@@ -33,7 +33,7 @@ Future<void> main() async {
         androidNotificationChannelId: 'com.facequran.audio.channel',
         androidNotificationChannelName: 'تلاوة القرآن الكريم',
         androidNotificationOngoing: true,
-        androidStopForegroundOnPause: false,
+        androidStopForegroundOnPause: true,
       ),
     );
   } catch (_) {
