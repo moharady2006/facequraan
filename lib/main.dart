@@ -195,51 +195,63 @@ class _SplashWelcomeScreenState extends State<SplashWelcomeScreen> {
       'https://everyayah.com/data/Minshawy_Murattal_128kbps/001001.mp3';
 
   final AudioPlayer _splashPlayer = AudioPlayer();
-  Timer? _timer;
+  StreamSubscription<void>? _completeSub;
+  Timer? _fallbackTimer;
   bool _isNavigating = false;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_playSplashBasmala());
 
-    _timer = Timer(const Duration(seconds: 5), () {
-      if (!mounted || _isNavigating) return;
-      _isNavigating = true;
-      unawaited(_splashPlayer.stop().catchError((_) {}));
-
-      Navigator.of(context).pushReplacement(
-        PageRouteBuilder(
-          transitionDuration: const Duration(milliseconds: 350),
-          reverseTransitionDuration: const Duration(milliseconds: 250),
-          pageBuilder: (_, __, ___) => const Directionality(
-            textDirection: TextDirection.rtl,
-            child: QuranFeedPage(),
-          ),
-          transitionsBuilder: (_, animation, __, child) => FadeTransition(
-            opacity: CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeInOut,
-            ),
-            child: child,
-          ),
-        ),
-      );
+    _completeSub = _splashPlayer.onPlayerComplete.listen((_) {
+      _navigateToFeed();
     });
+
+    _fallbackTimer = Timer(const Duration(seconds: 12), _navigateToFeed);
+
+    unawaited(_playSplashBasmala());
   }
 
   Future<void> _playSplashBasmala() async {
     try {
       await _splashPlayer.setReleaseMode(ReleaseMode.stop);
-      await _splashPlayer
-          .play(UrlSource(_minshawiBasmalaUrl))
-          .timeout(const Duration(seconds: 4));
-    } catch (_) {}
+      await _splashPlayer.play(UrlSource(_minshawiBasmalaUrl));
+    } catch (_) {
+      _fallbackTimer?.cancel();
+      _fallbackTimer = Timer(const Duration(seconds: 2), _navigateToFeed);
+    }
+  }
+
+  void _navigateToFeed() {
+    if (!mounted || _isNavigating) return;
+    _isNavigating = true;
+    _fallbackTimer?.cancel();
+    unawaited(_completeSub?.cancel());
+    unawaited(_splashPlayer.stop().catchError((_) {}));
+
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 350),
+        reverseTransitionDuration: const Duration(milliseconds: 250),
+        pageBuilder: (_, __, ___) => const Directionality(
+          textDirection: TextDirection.rtl,
+          child: QuranFeedPage(),
+        ),
+        transitionsBuilder: (_, animation, __, child) => FadeTransition(
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeInOut,
+          ),
+          child: child,
+        ),
+      ),
+    );
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _fallbackTimer?.cancel();
+    unawaited(_completeSub?.cancel());
     unawaited(_splashPlayer.stop().catchError((_) {}));
     unawaited(_splashPlayer.dispose().catchError((_) {}));
     super.dispose();
@@ -247,14 +259,14 @@ class _SplashWelcomeScreenState extends State<SplashWelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       backgroundColor: fbBlue,
       body: SafeArea(
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              const Text(
                 'فيس قرءان',
                 style: TextStyle(
                   color: Colors.white,
@@ -262,8 +274,16 @@ class _SplashWelcomeScreenState extends State<SplashWelcomeScreen> {
                   fontWeight: FontWeight.w900,
                 ),
               ),
-              SizedBox(height: 18),
-              _ThreeDotsLoader(),
+              const SizedBox(height: 18),
+              const _ThreeDotsLoader(),
+              const SizedBox(height: 28),
+              TextButton(
+                onPressed: _navigateToFeed,
+                child: const Text(
+                  'تخطي',
+                  style: TextStyle(color: Colors.white70, fontSize: 14),
+                ),
+              ),
             ],
           ),
         ),
