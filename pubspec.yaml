@@ -29,3 +29,11 @@ flutter:
   uses-material-design: true
   assets:
     - lib/assets/quran_uthmani.json
+    - lib/assets/app_logo.png
+    - assets/audio/dhikr_1_salawat.mp3
+    - assets/audio/dhikr_2_subhan_bihamdih.mp3
+    - assets/audio/dhikr_3_subhan_azim.mp3
+    - assets/audio/dhikr_4_allahu_akbar.mp3
+    - assets/audio/dhikr_5_alhamdulillah.mp3
+    - assets/audio/dhikr_6_subhan_allah.mp3
+    - assets/audio/dhikr_7_la_ilaha_illa_anta.mp3
