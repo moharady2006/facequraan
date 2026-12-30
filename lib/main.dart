@@ -120,6 +120,40 @@ class QuranBackgroundAudioHandler extends BaseAudioHandler with SeekHandler {
     );
   }
 
+  Future<void> playAssetTrack({
+    required String assetPath,
+    required String title,
+    required String artist,
+  }) async {
+    mediaItem.add(
+      MediaItem(
+        id: assetPath,
+        title: title,
+        artist: artist,
+        album: 'Facequran',
+      ),
+    );
+
+    playbackState.add(
+      playbackState.value.copyWith(
+        controls: const [MediaControl.stop],
+        processingState: AudioProcessingState.loading,
+        playing: true,
+      ),
+    );
+
+    await _configure();
+    await _player.stop();
+    await _player.play(AssetSource(assetPath));
+
+    playbackState.add(
+      playbackState.value.copyWith(
+        processingState: AudioProcessingState.ready,
+        playing: true,
+      ),
+    );
+  }
+
   @override
   Future<void> pause() async {
     await _player.pause();
@@ -156,6 +190,103 @@ class QuranBackgroundAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   Future<void> disposeHandler() async => _player.dispose();
+}
+
+class MindDhikrAudioReminder {
+  MindDhikrAudioReminder({
+    required this.player,
+    this.onPhraseChanged,
+  });
+
+  static const List<(String text, String asset)> tracks = [
+    ('اللهم صل على محمد', 'audio/dhikr_1_salawat.mp3'),
+    ('سبحان الله وبحمده', 'audio/dhikr_2_subhan_bihamdih.mp3'),
+    ('سبحان الله العظيم', 'audio/dhikr_3_subhan_azim.mp3'),
+    ('الله أكبر', 'audio/dhikr_4_allahu_akbar.mp3'),
+    ('الحمد لله', 'audio/dhikr_5_alhamdulillah.mp3'),
+    ('سبحان الله', 'audio/dhikr_6_subhan_allah.mp3'),
+    ('لا إله إلا أنت سبحانك', 'audio/dhikr_7_la_ilaha_illa_anta.mp3'),
+  ];
+
+  final AudioPlayer player;
+  final void Function(String phrase)? onPhraseChanged;
+
+  Timer? _timer;
+  bool _enabled = false;
+  int _index = 0;
+
+  bool get isEnabled => _enabled;
+
+  Future<void> loadAndSync(Duration interval) async {
+    final prefs = await SharedPreferences.getInstance();
+    _enabled = prefs.getBool('dhikr_10m_audio_enabled') ?? false;
+    _index = prefs.getInt('dhikr_10m_audio_index') ?? 0;
+    if (_enabled) {
+      start(interval: interval, playImmediately: false);
+    }
+  }
+
+  Future<void> setEnabled(
+    bool value, {
+    Duration interval = const Duration(minutes: 10),
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('dhikr_10m_audio_enabled', value);
+    if (value) {
+      start(interval: interval, playImmediately: true);
+    } else {
+      stop();
+    }
+  }
+
+  void start({
+    Duration interval = const Duration(minutes: 10),
+    bool playImmediately = false,
+  }) {
+    stop();
+    _enabled = true;
+    if (playImmediately) {
+      unawaited(playNext());
+    }
+    _timer = Timer.periodic(interval, (_) => unawaited(playNext()));
+  }
+
+  void stop() {
+    _enabled = false;
+    _timer?.cancel();
+    _timer = null;
+    unawaited(player.stop().catchError((_) {}));
+  }
+
+  Future<void> playNext() async {
+    if (!_enabled) return;
+    final track = tracks[_index % tracks.length];
+    _index = (_index + 1) % tracks.length;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('dhikr_10m_audio_index', _index);
+
+    onPhraseChanged?.call(track.$1);
+
+    try {
+      if (quranAudioHandler != null) {
+        await quranAudioHandler!.playAssetTrack(
+          assetPath: track.$2,
+          title: track.$1,
+          artist: 'تذكير كل 10 دقائق • Facequran',
+        );
+      } else {
+        await player.setReleaseMode(ReleaseMode.stop);
+        await player.stop();
+        await player.play(AssetSource(track.$2));
+      }
+    } catch (_) {}
+  }
+
+  Future<void> dispose() async {
+    stop();
+    await player.dispose();
+  }
 }
 
 class FaceQuranApp extends StatelessWidget {
@@ -1239,19 +1370,24 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   static const String _basmalaText = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
 
   static const List<String> _rotatingMindAdhkar = [
-    'سبحان الله',
+    'اللهم صل على محمد',
+    'سبحان الله وبحمده',
+    'سبحان الله العظيم',
+    'الله أكبر',
     'الحمد لله',
-    'الله اكبر',
-    'لا إله إلا الله محمد رسول الله',
+    'سبحان الله',
+    'لا إله إلا أنت سبحانك',
   ];
 
   final ScrollController _feedScrollController = ScrollController();
   final QuranAudioController _audio = QuranAudioController();
+  late final MindDhikrAudioReminder _dhikrAudioReminder;
   final TextEditingController _wordSearchCtrl = TextEditingController();
   final Map<String, GlobalKey> _postCardKeys = {};
 
   Timer? _mindDhikrTimer;
   int _mindDhikrIndex = 0;
+  bool _dhikrAudioEnabled = false;
 
   List<QuranPost> _allPosts = [];
   List<QuranPost> _displayPosts = [];
@@ -1379,11 +1515,55 @@ class _QuranFeedPageState extends State<QuranFeedPage>
     });
   }
 
+  Future<void> _syncDhikrReminderState() async {
+    await _dhikrAudioReminder.loadAndSync(const Duration(minutes: 10));
+    if (!mounted) return;
+    setState(() => _dhikrAudioEnabled = _dhikrAudioReminder.isEnabled);
+  }
+
+  Future<void> _toggleDhikrAudioReminder() async {
+    final next = !_dhikrAudioEnabled;
+    if (next) {
+      await _stopAudio();
+    }
+    await _dhikrAudioReminder.setEnabled(next);
+    if (!mounted) return;
+    setState(() {
+      _dhikrAudioEnabled = next;
+      if (!next &&
+          _activeStoryTitle?.startsWith('تذكير كل 10 دقائق:') == true) {
+        _activeStoryTitle = null;
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          next
+              ? 'تم تفعيل التذكير الصوتي كل 10 دقائق'
+              : 'تم إيقاف التذكير الصوتي',
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _startMindDhikrRotation();
+
+    _dhikrAudioReminder = MindDhikrAudioReminder(
+      player: AudioPlayer(),
+      onPhraseChanged: (phrase) {
+        if (!mounted) return;
+        final idx = _rotatingMindAdhkar.indexOf(phrase);
+        setState(() {
+          if (idx >= 0) _mindDhikrIndex = idx;
+          _activeStoryTitle = 'تذكير كل 10 دقائق: $phrase';
+        });
+      },
+    );
+    unawaited(_syncDhikrReminderState());
 
     _bindAudioCallbacks();
 
@@ -1403,6 +1583,7 @@ class _QuranFeedPageState extends State<QuranFeedPage>
   @override
   void dispose() {
     _mindDhikrTimer?.cancel();
+    unawaited(_dhikrAudioReminder.dispose());
     WidgetsBinding.instance.removeObserver(this);
     _feedScrollController.dispose();
     _wordSearchCtrl.dispose();
@@ -4050,6 +4231,31 @@ class _QuranFeedPageState extends State<QuranFeedPage>
           ),
         ),
         actions: [
+          Container(
+            width: 36,
+            height: 36,
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            decoration: BoxDecoration(
+              color: _dhikrAudioEnabled
+                  ? const Color(0xFFE7F3FF)
+                  : const Color(0xFFF0F2F5),
+              shape: BoxShape.circle,
+            ),
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              tooltip: _dhikrAudioEnabled
+                  ? 'إيقاف التذكير الصوتي (كل 10 دقائق)'
+                  : 'تشغيل التذكير الصوتي (كل 10 دقائق)',
+              icon: Icon(
+                _dhikrAudioEnabled
+                    ? Icons.notifications_active_rounded
+                    : Icons.notifications_off_outlined,
+                color: _dhikrAudioEnabled ? fbBlue : fbTextDark,
+                size: 20,
+              ),
+              onPressed: () => unawaited(_toggleDhikrAudioReminder()),
+            ),
+          ),
           Container(
             width: 36,
             height: 36,
